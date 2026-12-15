@@ -1,6 +1,12 @@
 extends GPUParticles2D
 
-## Water splash / impact effect for cannon hits or boat collisions on water.
+## One-shot splash. Call play() to fire it.
+
+func _ready() -> void:
+	emitting = false
+	one_shot = true
+	if not finished.is_connected(_on_finished):
+		finished.connect(_on_finished)
 
 func play(pos: Vector2 = Vector2.ZERO) -> void:
 	if pos != Vector2.ZERO:

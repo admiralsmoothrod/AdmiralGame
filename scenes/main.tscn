@@ -1,0 +1,15 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player_boat.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/enemy_spawner.gd" id="2_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/enemy_ship.tscn" id="3_enemy"]
+
+[node name="Main" type="Node2D"]
+
+[node name="PlayerBoat" parent="." instance=ExtResource("1_player")]
+
+[node name="EnemySpawner" type="Node2D" parent="."]
+script = ExtResource("2_spawner")
+enemy_scene = ExtResource("3_enemy")
+spawn_interval = 3.5
+spawn_radius = 680.0

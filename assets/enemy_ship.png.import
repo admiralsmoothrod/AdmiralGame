@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkoa1ueem2rln"
-valid=false
+uid="uid://bguib6pn6ky3m"
+path="res://.godot/imported/enemy_ship.png-bcc0643035cfe3caf958a750c6ba8082.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/enemy_ship.png"
+dest_files=["res://.godot/imported/enemy_ship.png-bcc0643035cfe3caf958a750c6ba8082.ctex"]
 
 [params]
 
