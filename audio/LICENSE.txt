@@ -1,0 +1,10 @@
+Admiral Game audio
+==================
+
+Every file in this folder was synthesized for this project. No third-party
+recordings or samples were used.
+
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You can copy, modify, and use these sounds for any purpose.

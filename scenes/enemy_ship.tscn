@@ -1,9 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemy_ship.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/enemy_ship.png" id="2_tex"]
 [ext_resource type="PackedScene" path="res://effects/explosion.tscn" id="3_explosion"]
 [ext_resource type="PackedScene" path="res://effects/water_impact.tscn" id="4_splash"]
+[ext_resource type="PackedScene" path="res://effects/muzzle_flash.tscn" id="5_flash"]
+[ext_resource type="PackedScene" path="res://scenes/projectile.tscn" id="6_shot"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_enemy"]
 size = Vector2(48, 110)
@@ -15,10 +17,16 @@ motion_mode = 1
 script = ExtResource("1_script")
 explosion_scene = ExtResource("3_explosion")
 water_impact_scene = ExtResource("4_splash")
+muzzle_flash_scene = ExtResource("5_flash")
+projectile_scene = ExtResource("6_shot")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
+z_index = 1
 texture = ExtResource("2_tex")
-scale = Vector2(0.14, 0.14)
+scale = Vector2(0.12, 0.12)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_enemy")
+
+[node name="Muzzle" type="Marker2D" parent="."]
+position = Vector2(0, -60)

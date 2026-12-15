@@ -1,32 +1,55 @@
 extends Area2D
 
-## Shot fired from the bow. Visual points up, matching the boat art.
+## Cannon shot. The polygon points up, matching the boats' bow.
 
-@export var speed: float = 520.0
+@export var speed: float = 540.0
 @export var damage: int = 1
 @export var trail_scene: PackedScene
 
 var direction: Vector2 = Vector2.UP
+var from_player: bool = true
+
+func setup(dir: Vector2, player_shot: bool, dmg: int) -> void:
+	direction = dir
+	from_player = player_shot
+	damage = dmg
+	if not player_shot:
+		trail_scene = null
 
 func _ready() -> void:
-	collision_layer = 4
-	collision_mask = 2
 	monitoring = true
 	monitorable = false
+	z_index = 2
+	if from_player:
+		collision_layer = 4
+		collision_mask = 2
+		$Polygon2D.color = Color(1, 0.93, 0.5)
+	else:
+		collision_layer = 8
+		collision_mask = 1
+		speed = minf(speed, 340.0)
+		$Polygon2D.color = Color(1, 0.32, 0.22)
+		$Polygon2D.scale = Vector2(0.85, 0.85)
 	if trail_scene:
 		var trail := trail_scene.instantiate()
 		add_child(trail)
-		# Stern of the shot is local +Y.
 		trail.position = Vector2(0, 8)
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
-	get_tree().create_timer(2.5).timeout.connect(_expire)
+	get_tree().create_timer(2.4).timeout.connect(_expire)
 
 func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
+	var game := get_tree().get_first_node_in_group("game")
+	if game and game.has_method("arena_rect"):
+		if not game.arena_rect().grow(120.0).has_point(global_position):
+			queue_free()
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.has_method("take_damage"):
+	if from_player and body.is_in_group("enemy") and body.has_method("take_damage"):
+		body.take_damage(damage)
+		queue_free()
+	elif not from_player and body.is_in_group("player") and body.has_method("take_damage"):
 		body.take_damage(damage)
 		queue_free()
 
