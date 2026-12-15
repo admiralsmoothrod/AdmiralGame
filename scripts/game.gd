@@ -25,6 +25,7 @@ var entities: Node2D
 var camera: Camera2D
 var music: AudioStreamPlayer
 var sfx: Dictionary = {}
+var sea_mat: ShaderMaterial
 
 var hud: Control
 var score_label: Label
@@ -79,6 +80,8 @@ func _process(delta: float) -> void:
 		toast_label.visible = toast_time > 0.0
 	if state == State.PLAYING or state == State.PAUSED or state == State.DYING:
 		_update_hud()
+	if sea_mat and player:
+		sea_mat.set_shader_parameter("scroll", player.global_position / 140.0)
 
 func start_game() -> void:
 	if state == State.PLAYING or state == State.DYING:
@@ -91,6 +94,7 @@ func start_game() -> void:
 	wave = 1
 	state = State.PLAYING
 	get_tree().paused = false
+	get_viewport().gui_release_focus()
 	if music:
 		music.stream_paused = false
 		if not music.playing:
@@ -117,7 +121,7 @@ func spawn_plan(wave_number: int) -> Dictionary:
 	if wave_number > 0 and wave_number % 4 == 0:
 		return {"chaser": 2, "tank": 1, "gunner": 1, "boss": 1}
 	return {
-		"chaser": mini(3 + wave_number, 8),
+		"chaser": mini(2 + wave_number, 7),
 		"tank": 0 if wave_number < 2 else mini(int(wave_number / 2), 3),
 		"gunner": 0 if wave_number < 3 else mini(wave_number - 2, 3),
 		"boss": 0,
@@ -215,13 +219,13 @@ func _spawn_enemy(kind: int) -> void:
 	enemy.kind = kind
 	enemy.wave_number = wave
 	var angle := randf() * TAU
-	var pos := player.global_position + Vector2.from_angle(angle) * randf_range(480.0, 640.0)
-	pos = clamp_to_arena(pos, 80.0)
-	if pos.distance_to(player.global_position) < 240.0:
+	var pos := player.global_position + Vector2.from_angle(angle) * randf_range(980.0, 1180.0)
+	pos = clamp_to_arena(pos, 70.0)
+	if pos.distance_to(player.global_position) < 760.0:
 		var away := pos - player.global_position
 		if away.length() < 1.0:
 			away = Vector2.from_angle(angle)
-		pos = clamp_to_arena(player.global_position + away.normalized() * 300.0, 80.0)
+		pos = clamp_to_arena(player.global_position + away.normalized() * 980.0, 70.0)
 	enemy.global_position = pos
 	entities.add_child(enemy)
 
@@ -380,6 +384,7 @@ func _build_sea() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = SEA_SHADER
 	sea.material = mat
+	sea_mat = mat
 	$World.add_child(sea)
 	$World.move_child(sea, 0)
 
