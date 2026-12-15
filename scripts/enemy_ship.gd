@@ -19,6 +19,8 @@ var score_value: int = 100
 var shot_damage: int = 1
 var fire_cooldown: float = 0.0
 var dead: bool = false
+var grace: float = 1.7
+var stun: float = 0.0
 var player: Node2D
 var base_modulate: Color = Color.WHITE
 var bar_width: float = 42.0
@@ -29,9 +31,24 @@ var bar_y: float = -70.0
 func _ready() -> void:
 	add_to_group("enemy")
 	motion_mode = MOTION_MODE_FLOATING
+	# Never a solid wall for the player. Shots still see collision_layer 2.
+	collision_mask = 0
 	player = get_tree().get_first_node_in_group("player")
 	_apply_kind()
 	_update_bar()
+
+func is_in_grace() -> bool:
+	return grace > 0.0
+
+func knock_back(from: Vector2) -> void:
+	var away := global_position - from
+	if away.length() < 1.0:
+		away = Vector2.RIGHT
+	away = away.normalized()
+	# Bias off the centerline so a ram doesn't leave them on the bow.
+	var side := Vector2(-away.y, away.x)
+	velocity = (away + side * 0.9).normalized() * 540.0
+	stun = 0.6
 
 func get_contact_damage() -> int:
 	return contact_damage
@@ -41,21 +58,21 @@ func _apply_kind() -> void:
 	match kind:
 		Kind.CHASER:
 			visual = 0.10
-			speed = minf(190.0 + float(wave_number) * 6.0, 270.0)
+			speed = minf(130.0 + float(maxi(0, wave_number - 1)) * 12.0, 200.0)
 			max_health = 2 + int(wave_number / 3)
 			contact_damage = 1
 			score_value = 100
 			base_modulate = Color(1.0, 0.72, 0.66)
 		Kind.TANK:
 			visual = 0.17
-			speed = 72.0
+			speed = minf(52.0 + float(wave_number) * 2.0, 78.0)
 			max_health = 7 + wave_number
 			contact_damage = 2
 			score_value = 250
 			base_modulate = Color(0.62, 0.78, 0.95)
 		Kind.GUNNER:
 			visual = 0.125
-			speed = 100.0
+			speed = 78.0
 			max_health = 3 + int(wave_number / 2)
 			contact_damage = 1
 			shot_damage = 1
@@ -64,7 +81,7 @@ func _apply_kind() -> void:
 			base_modulate = Color(0.7, 0.95, 0.72)
 		Kind.BOSS:
 			visual = 0.26
-			speed = 58.0
+			speed = 46.0
 			max_health = 26 + wave_number * 4
 			contact_damage = 2
 			shot_damage = 1
@@ -90,6 +107,18 @@ func _physics_process(delta: float) -> void:
 		if player == null:
 			return
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	grace = maxf(0.0, grace - delta)
+	stun = maxf(0.0, stun - delta)
+	if grace > 0.0:
+		sprite.modulate = Color(base_modulate.r, base_modulate.g, base_modulate.b, 0.45)
+	elif sprite.modulate.a < 0.95 and stun <= 0.0:
+		sprite.modulate = base_modulate
+	if stun > 0.0:
+		move_and_slide()
+		var game_stun := get_tree().get_first_node_in_group("game")
+		if game_stun and game_stun.has_method("clamp_to_arena"):
+			global_position = game_stun.clamp_to_arena(global_position, 20.0)
+		return
 	var to_player: Vector2 = player.global_position - global_position
 	var dist := to_player.length()
 	var dir := to_player / dist if dist > 1.0 else Vector2.UP
