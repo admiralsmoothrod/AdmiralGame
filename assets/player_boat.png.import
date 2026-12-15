@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6i6wop3pfdmq"
-valid=false
+uid="uid://coopy8pye7tln"
+path="res://.godot/imported/player_boat.png-741f33b29570d0ab95e17427594e9a02.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/player_boat.png"
+dest_files=["res://.godot/imported/player_boat.png-741f33b29570d0ab95e17427594e9a02.ctex"]
 
 [params]
 
