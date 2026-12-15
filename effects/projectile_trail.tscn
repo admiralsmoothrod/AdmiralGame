@@ -1,29 +1,15 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/particle.png" id="1_tex"]
+[ext_resource type="Shader" path="res://shaders/projectile_trail.gdshader" id="2_shader"]
 
-[sub_resource type="Gradient" id="Gradient_trail"]
-offsets = PackedFloat32Array(0, 0.4, 1)
-colors = PackedColorArray(1, 0.95, 0.7, 0.9, 1, 0.55, 0.15, 0.55, 0.6, 0.2, 0.05, 0)
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_trail"]
-particle_flag_disable_z = true
-direction = Vector3(0, 1, 0)
-spread = 12.0
-initial_velocity_min = 8.0
-initial_velocity_max = 24.0
-gravity = Vector3(0, 0, 0)
-damping_min = 6.0
-damping_max = 12.0
-scale_min = 0.25
-scale_max = 0.55
-color = Color(1, 0.85, 0.4, 0.9)
-color_ramp = SubResource("Gradient_trail")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
+shader = ExtResource("2_shader")
 
 [node name="ProjectileTrail" type="GPUParticles2D"]
-amount = 18
+amount = 28
 texture = ExtResource("1_tex")
-lifetime = 0.35
-visibility_rect = Rect2(-40, -20, 80, 120)
+lifetime = 0.42
+visibility_rect = Rect2(-60, -30, 120, 160)
 local_coords = false
-process_material = SubResource("ParticleProcessMaterial_trail")
+process_material = SubResource("ShaderMaterial_trail")

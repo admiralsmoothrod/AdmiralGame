@@ -47,8 +47,8 @@ func knock_back(from: Vector2) -> void:
 	away = away.normalized()
 	# Bias off the centerline so a ram doesn't leave them on the bow.
 	var side := Vector2(-away.y, away.x)
-	velocity = (away + side * 0.9).normalized() * 540.0
-	stun = 0.6
+	velocity = (away + side * 0.22).normalized() * 130.0
+	stun = 0.22
 
 func get_contact_damage() -> int:
 	return contact_damage
@@ -58,21 +58,21 @@ func _apply_kind() -> void:
 	match kind:
 		Kind.CHASER:
 			visual = 0.10
-			speed = minf(130.0 + float(maxi(0, wave_number - 1)) * 12.0, 200.0)
+			speed = minf(98.0 + float(maxi(0, wave_number - 1)) * 7.0, 140.0)
 			max_health = 2 + int(wave_number / 3)
 			contact_damage = 1
 			score_value = 100
 			base_modulate = Color(1.0, 0.72, 0.66)
 		Kind.TANK:
 			visual = 0.17
-			speed = minf(52.0 + float(wave_number) * 2.0, 78.0)
+			speed = minf(34.0 + float(wave_number), 46.0)
 			max_health = 7 + wave_number
 			contact_damage = 2
 			score_value = 250
 			base_modulate = Color(0.62, 0.78, 0.95)
 		Kind.GUNNER:
 			visual = 0.125
-			speed = 78.0
+			speed = 50.0
 			max_health = 3 + int(wave_number / 2)
 			contact_damage = 1
 			shot_damage = 1
@@ -81,7 +81,7 @@ func _apply_kind() -> void:
 			base_modulate = Color(0.7, 0.95, 0.72)
 		Kind.BOSS:
 			visual = 0.26
-			speed = 46.0
+			speed = 28.0
 			max_health = 26 + wave_number * 4
 			contact_damage = 2
 			shot_damage = 1
@@ -168,7 +168,7 @@ func _shoot(dir: Vector2) -> void:
 func _spawn_shot(dir: Vector2) -> void:
 	var proj := projectile_scene.instantiate()
 	proj.setup(dir, false, shot_damage)
-	proj.speed = 300.0
+	proj.speed = 200.0
 	proj.global_position = $Muzzle.global_position
 	proj.global_rotation = dir.angle() + PI * 0.5
 	_entities().add_child(proj)
@@ -202,6 +202,8 @@ func _update_bar() -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if dead:
+		return
 	var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
 	draw_rect(Rect2(-bar_width * 0.5 - 1.0, bar_y, bar_width + 2.0, 7.0), Color(0, 0, 0, 0.7))
 	draw_rect(Rect2(-bar_width * 0.5, bar_y + 1.5, bar_width * ratio, 4.0), Color(1.0 - ratio * 0.55, 0.32 + ratio * 0.6, 0.2))
@@ -227,9 +229,17 @@ func die() -> void:
 		exp.global_position = global_position
 		_entities().add_child(exp)
 		exp.play()
+	collision_layer = 0
+	set_physics_process(false)
 	if game and game.has_method("on_enemy_killed"):
 		game.on_enemy_killed(self)
-	queue_free()
+	if is_instance_valid(sprite):
+		var sink := create_tween()
+		sink.tween_property(sprite, "modulate:a", 0.0, 0.42)
+		sink.parallel().tween_property(sprite, "scale", sprite.scale * Vector2(0.45, 0.18), 0.42)
+		sink.finished.connect(queue_free)
+	else:
+		queue_free()
 
 func _entities() -> Node:
 	var node := get_tree().get_first_node_in_group("entities")

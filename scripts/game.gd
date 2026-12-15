@@ -4,7 +4,7 @@ extends Node2D
 
 enum State { TITLE, PLAYING, PAUSED, DYING, GAME_OVER }
 
-const ARENA := Rect2(-1100, -720, 2200, 1440)
+const ARENA := Rect2(-2600, -1700, 5200, 3400)
 const SAVE_PATH := "user://admiral_highscore.cfg"
 const EXPLOSION := preload("res://effects/explosion.tscn")
 const SPLASH := preload("res://effects/water_impact.tscn")
@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 	if state == State.PLAYING or state == State.PAUSED or state == State.DYING:
 		_update_hud()
 	if sea_mat and player:
-		sea_mat.set_shader_parameter("scroll", player.global_position / 140.0)
+		sea_mat.set_shader_parameter("scroll", player.global_position / 90.0)
 
 func start_game() -> void:
 	if state == State.PLAYING or state == State.DYING:
@@ -219,13 +219,13 @@ func _spawn_enemy(kind: int) -> void:
 	enemy.kind = kind
 	enemy.wave_number = wave
 	var angle := randf() * TAU
-	var pos := player.global_position + Vector2.from_angle(angle) * randf_range(980.0, 1180.0)
-	pos = clamp_to_arena(pos, 70.0)
-	if pos.distance_to(player.global_position) < 760.0:
+	var pos := player.global_position + Vector2.from_angle(angle) * randf_range(2200.0, 2800.0)
+	pos = clamp_to_arena(pos, 90.0)
+	if pos.distance_to(player.global_position) < 1500.0:
 		var away := pos - player.global_position
 		if away.length() < 1.0:
 			away = Vector2.from_angle(angle)
-		pos = clamp_to_arena(player.global_position + away.normalized() * 980.0, 70.0)
+		pos = clamp_to_arena(player.global_position + away.normalized() * 2300.0, 90.0)
 	enemy.global_position = pos
 	entities.add_child(enemy)
 

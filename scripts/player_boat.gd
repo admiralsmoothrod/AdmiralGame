@@ -6,13 +6,13 @@ signal health_changed(current: int, maximum: int)
 signal leveled_up(new_level: int)
 signal died
 
-const BASE_SPEED := 300.0
+const BASE_SPEED := 165.0
 const BASE_FIRE := 0.36
 const MAX_HEALTH := 8
-const ACCEL := 520.0
-const COAST := 150.0
-const REVERSE_SCALE := 0.4
-const CONTACT_REACH := 72.0
+const ACCEL := 240.0
+const COAST := 75.0
+const REVERSE_SCALE := 0.45
+const CONTACT_REACH := 64.0
 
 @export var speed: float = BASE_SPEED
 @export var rotation_speed: float = 2.5
@@ -61,9 +61,10 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	can_fire = fire_cooldown <= 0.0
 
-	# Dedicated actions, read together every tick. Not ui_* and not an elif chain.
-	var turn := Input.get_axis("turn_left", "turn_right")
-	var throttle := Input.get_axis("throttle_back", "throttle_forward")
+	# Held keys and the stick are read together every tick. Letter keys also
+	# check the physical key so a keycode-only binding cannot drop the hold.
+	var turn := _held_axis("turn_left", "turn_right", [KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
+	var throttle := _held_axis("throttle_back", "throttle_forward", [KEY_S, KEY_DOWN], [KEY_W, KEY_UP])
 	rotation += turn * rotation_speed * delta
 	var forward := -global_transform.y
 	var target := forward * throttle * speed
@@ -75,8 +76,26 @@ func _physics_process(delta: float) -> void:
 	_clamp_arena()
 	_touch_enemies()
 
-	if Input.is_action_pressed("fire") and fire_cooldown <= 0.0:
+	if _fire_held() and fire_cooldown <= 0.0:
 		_fire_volley()
+
+func _held_axis(negative_action: String, positive_action: String, negative_keys: Array, positive_keys: Array) -> float:
+	var axis := Input.get_axis(negative_action, positive_action)
+	var negative := 0.0
+	var positive := 0.0
+	for key in negative_keys:
+		if Input.is_physical_key_pressed(key) or Input.is_key_pressed(key):
+			negative = 1.0
+	for key in positive_keys:
+		if Input.is_physical_key_pressed(key) or Input.is_key_pressed(key):
+			positive = 1.0
+	var keys := positive - negative
+	if absf(keys) >= absf(axis):
+		return clampf(keys, -1.0, 1.0)
+	return axis
+
+func _fire_held() -> bool:
+	return Input.is_action_pressed("fire") or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SPACE)
 
 func _touch_enemies() -> void:
 	if invuln > 0.0:
@@ -129,7 +148,12 @@ func _muzzle_flash() -> void:
 	flash.global_position = muzzle.global_position
 	flash.global_rotation = global_rotation
 	_entities().add_child(flash)
+	flash.restart()
 	flash.emitting = true
+	for child in flash.get_children():
+		if child is GPUParticles2D:
+			child.restart()
+			child.emitting = true
 	get_tree().create_timer(0.22).timeout.connect(func() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()
@@ -165,7 +189,7 @@ func note_kill() -> void:
 	kills += 1
 	if kills % 5 == 0:
 		level += 1
-		speed = minf(BASE_SPEED + float(level - 1) * 12.0, 360.0)
+		speed = minf(BASE_SPEED + float(level - 1) * 6.0, 200.0)
 		fire_rate = maxf(0.16, BASE_FIRE - float(level - 1) * 0.025)
 		leveled_up.emit(level)
 

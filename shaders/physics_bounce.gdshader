@@ -13,7 +13,8 @@ void start() {
 }
 
 void process() {
-	float life = COLOR.a;
+	CUSTOM.w += DELTA / max(LIFETIME, 0.001);
+	float life = clamp(1.0 - CUSTOM.w, 0.0, 1.0);
 	
 	// Gravity
 	VELOCITY.y += gravity_strength * DELTA;
@@ -35,4 +36,5 @@ void process() {
 	// Squash on bounce (optional visual)
 	float squash = 1.0 - abs(VELOCITY.y) * 0.002;
 	TRANSFORM[1].y *= max(squash, 0.6);
+	TRANSFORM[3].xy += VELOCITY.xy * DELTA;
 }

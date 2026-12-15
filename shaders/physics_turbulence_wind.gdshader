@@ -9,7 +9,8 @@ uniform float turbulence_scale : hint_range(0.1, 5.0) = 1.5;
 uniform vec4 smoke_color : source_color = vec4(0.4, 0.35, 0.3, 0.6);
 
 void process() {
-	float life = COLOR.a;
+	CUSTOM.w += DELTA / max(LIFETIME, 0.001);
+	float life = clamp(1.0 - CUSTOM.w, 0.0, 1.0);
 	
 	// Constant wind
 	VELOCITY.xy += wind * DELTA;
@@ -32,4 +33,5 @@ void process() {
 	float expand = 1.0 + (1.0 - life) * 1.5;
 	TRANSFORM[0] *= expand;
 	TRANSFORM[1] *= expand;
+	TRANSFORM[3].xy += VELOCITY.xy * DELTA;
 }
