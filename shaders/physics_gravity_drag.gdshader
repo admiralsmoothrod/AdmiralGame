@@ -9,7 +9,8 @@ uniform vec4 color_hot : source_color = vec4(1.0, 0.7, 0.25, 1.0);
 uniform vec4 color_cool : source_color = vec4(0.5, 0.25, 0.1, 0.0);
 
 void process() {
-	float life = COLOR.a;
+	CUSTOM.w += DELTA / max(LIFETIME, 0.001);
+	float life = clamp(1.0 - CUSTOM.w, 0.0, 1.0);
 	
 	// Apply gravity
 	VELOCITY.xy += gravity * DELTA;
@@ -28,4 +29,5 @@ void process() {
 	float scale = 0.6 + life * 0.6;
 	TRANSFORM[0] *= scale;
 	TRANSFORM[1] *= scale;
+	TRANSFORM[3].xy += VELOCITY.xy * DELTA;
 }

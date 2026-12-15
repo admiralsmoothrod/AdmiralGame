@@ -2,7 +2,7 @@ extends Area2D
 
 ## Cannon shot. The polygon points up, matching the boats' bow.
 
-@export var speed: float = 540.0
+@export var speed: float = 420.0
 @export var damage: int = 1
 @export var trail_scene: PackedScene
 
@@ -27,7 +27,7 @@ func _ready() -> void:
 	else:
 		collision_layer = 8
 		collision_mask = 1
-		speed = minf(speed, 340.0)
+		speed = minf(speed, 200.0)
 		$Polygon2D.color = Color(1, 0.32, 0.22)
 		$Polygon2D.scale = Vector2(0.85, 0.85)
 	if trail_scene:
