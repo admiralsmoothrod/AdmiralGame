@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c4m32vgaebd6y"
+path="res://.godot/imported/particle_physics.glsl-bd5681ce52dd4da27085da957bf01678.res"
+
+[deps]
+
+source_file="res://compute_shaders/particle_physics.glsl"
+dest_files=["res://.godot/imported/particle_physics.glsl-bd5681ce52dd4da27085da957bf01678.res"]
+
+[params]
+

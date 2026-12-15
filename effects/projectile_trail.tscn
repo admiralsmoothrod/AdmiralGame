@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/projectile_trail.gdshader" id="1_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_trail"]
+shader = ExtResource("1_shader")
+shader_parameter/head_color = Color(1, 0.9, 0.5, 1)
+shader_parameter/tail_color = Color(0.7, 0.25, 0.05, 0)
+shader_parameter/stretch_amount = 2.0
+shader_parameter/fade_power = 1.4
+
+[node name="ProjectileTrail" type="GPUParticles2D"]
+emitting = true
+amount = 24
+lifetime = 0.45
+trail_enabled = true
+trail_lifetime = 0.35
+process_material = SubResource("ShaderMaterial_trail")
+local_coords = false
