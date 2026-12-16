@@ -11,7 +11,10 @@ enum Kind { CHASER, TANK, GUNNER, BOSS }
 
 var kind: Kind = Kind.CHASER
 var wave_number: int = 1
-var speed: float = 160.0
+var speed: float = 120.0
+var hull: ShipHull
+var sail_amount: float = 0.85
+var tack: float = 1.0
 var health: int = 3
 var max_health: int = 3
 var contact_damage: int = 1
@@ -39,7 +42,11 @@ func _ready() -> void:
 	var art := preload("res://scripts/hull_art.gd").new()
 	art.name = "HullArt"
 	add_child(art)
-	art.configure_enemy(kind)
+	if hull:
+		art.configure_from_hull(hull)
+		art.profile = _silhouette()
+	else:
+		art.configure_enemy(kind)
 	sprite.visible = false
 	_update_bar()
 
@@ -64,24 +71,25 @@ func get_contact_damage() -> int:
 
 func _apply_kind() -> void:
 	var visual := 0.11
+	var hull_file := "enemy_chaser"
 	match kind:
 		Kind.CHASER:
 			visual = 0.10
-			speed = minf(98.0 + float(maxi(0, wave_number - 1)) * 7.0, 140.0)
+			hull_file = "enemy_chaser"
 			max_health = 2 + int(wave_number / 3.0)
 			contact_damage = 1
 			score_value = 100
 			base_modulate = Color(1.0, 0.72, 0.66)
 		Kind.TANK:
 			visual = 0.17
-			speed = minf(34.0 + float(wave_number), 46.0)
+			hull_file = "enemy_tank"
 			max_health = 7 + wave_number
 			contact_damage = 2
 			score_value = 250
 			base_modulate = Color(0.62, 0.78, 0.95)
 		Kind.GUNNER:
 			visual = 0.125
-			speed = 50.0
+			hull_file = "enemy_gunner"
 			max_health = 3 + int(wave_number / 2.0)
 			contact_damage = 1
 			shot_damage = 1
@@ -90,13 +98,16 @@ func _apply_kind() -> void:
 			base_modulate = Color(0.7, 0.95, 0.72)
 		Kind.BOSS:
 			visual = 0.26
-			speed = 28.0
+			hull_file = "enemy_boss"
 			max_health = 26 + wave_number * 4
 			contact_damage = 2
 			shot_damage = 1
 			score_value = 1000
 			fire_cooldown = 1.0
 			base_modulate = Color(1.0, 0.38, 0.32)
+	hull = load("res://data/hulls/%s.tres" % hull_file) as ShipHull
+	speed = hull.max_speed if hull else 120.0
+	sail_amount = 0.85 if hull == null or hull.propulsion == "sail" else 0.7
 	health = max_health
 	sprite.scale = Vector2.ONE * visual
 	sprite.modulate = base_modulate
@@ -131,26 +142,112 @@ func _physics_process(delta: float) -> void:
 		return
 	var to_player: Vector2 = player.global_position - global_position
 	var dist := to_player.length()
-	var dir := to_player / dist if dist > 1.0 else Vector2.UP
+	var desired := _desired_heading(to_player, dist)
+	var wind_to := _wind_to()
+	var oared := hull != null and hull.propulsion == "oar"
+	var aim := desired
+	if not oared:
+		_keep_tack(desired, wind_to)
+		aim = Sailing.course(desired, wind_to, tack)
+	var forward := -global_transform.y
+	var err := wrapf(aim.angle() - forward.angle(), -PI, PI)
+	var rudder := clampf(err / 0.55, -1.0, 1.0)
 	var pace := speed * (0.45 if snare > 0.0 else 1.0)
-	var desired := dir * pace
-	if kind == Kind.GUNNER:
-		if dist < 240.0:
-			desired = -dir * pace
-		elif dist < 460.0:
-			desired = Vector2(-dir.y, dir.x) * pace * 0.85
-	elif kind == Kind.BOSS and dist < 180.0:
-		desired = dir * pace * 0.35
-	desired += _separate()
-	velocity = desired
-	var target_rot := dir.angle() + PI * 0.5
-	global_rotation = rotate_toward(global_rotation, target_rot, 2.6 * delta)
+	var stepped := Sailing.step(
+		delta,
+		forward,
+		velocity,
+		sail_amount,
+		_sheet(dist),
+		rudder,
+		wind_to,
+		_wind_strength(),
+		pace,
+		_turn_factor(),
+		oared
+	)
+	sail_amount = float(stepped["sail_amount"])
+	velocity = stepped["velocity"]
+	rotation += float(stepped["yaw"])
 	move_and_slide()
 	var game := get_tree().get_first_node_in_group("game")
 	if game and game.has_method("clamp_to_arena"):
 		global_position = game.clamp_to_arena(global_position, 20.0)
-	if fire_cooldown <= 0.0 and (kind == Kind.GUNNER or kind == Kind.BOSS) and dist < 760.0:
-		_shoot(dir)
+	var bearing := absf(wrapf(to_player.angle() - forward.angle(), -PI, PI))
+	var arc := 0.9 if kind == Kind.BOSS else 0.75
+	if fire_cooldown <= 0.0 and (kind == Kind.GUNNER or kind == Kind.BOSS) and dist < 740.0 and bearing < arc:
+		_shoot(forward)
+
+func _silhouette() -> String:
+	match kind:
+		Kind.TANK:
+			return "skiff"
+		Kind.GUNNER:
+			return "harpooner"
+		Kind.BOSS:
+			return "galley"
+		_:
+			return "cutter"
+
+func _turn_factor() -> float:
+	if hull:
+		return hull.turn_factor
+	return 1.6
+
+func _wind_to() -> Vector2:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and "wind_to" in game:
+		return game.wind_to
+	return Vector2.RIGHT
+
+func _wind_strength() -> float:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and "wind_strength" in game:
+		return float(game.wind_strength)
+	return 0.9
+
+func _desired_heading(to_player: Vector2, dist: float) -> Vector2:
+	var aim := to_player / dist if dist > 1.0 else Vector2.UP
+	if kind == Kind.GUNNER:
+		if dist < 250.0:
+			aim = -aim
+		elif dist < 480.0:
+			aim = aim.rotated(0.4 * tack)
+	var push := _separate()
+	if push.length() > 1.0:
+		aim = aim + push.normalized() * 0.3
+	if aim.length() < 0.001:
+		return Vector2.UP
+	return aim.normalized()
+
+func _keep_tack(desired: Vector2, wind_to: Vector2) -> void:
+	if wind_to.length() < 0.001 or desired.length() < 0.001:
+		return
+	var wind_from := -wind_to.normalized()
+	var into := absf(wrapf(desired.angle() - wind_from.angle(), -PI, PI))
+	if into >= Sailing.INTO_IRONS + Sailing.LAY_OFF:
+		return
+	var lay := Sailing.INTO_IRONS + Sailing.LAY_OFF
+	var port := wind_from.rotated(lay)
+	var starboard := wind_from.rotated(-lay)
+	var port_err := absf(wrapf(desired.angle() - port.angle(), -PI, PI))
+	var starboard_err := absf(wrapf(desired.angle() - starboard.angle(), -PI, PI))
+	if tack > 0.0 and port_err > starboard_err + 0.45:
+		tack = -1.0
+	elif tack < 0.0 and starboard_err > port_err + 0.45:
+		tack = 1.0
+
+func _sheet(dist: float) -> float:
+	var want := 1.0
+	if kind == Kind.GUNNER and dist < 280.0:
+		want = 0.4
+	elif kind == Kind.GUNNER and dist < 460.0:
+		want = 0.72
+	if sail_amount < want - 0.04:
+		return 1.0
+	if sail_amount > want + 0.04:
+		return -1.0
+	return 0.0
 
 func _separate() -> Vector2:
 	var push := Vector2.ZERO

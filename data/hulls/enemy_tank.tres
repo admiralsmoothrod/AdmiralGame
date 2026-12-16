@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_bow"]
+script = ExtResource("2_mount")
+mount_id = "bow"
+arc_name = "bow"
+local_position = Vector2(0, -50)
+facing = -1.570796
+half_arc = 0.35
+size = 1
+
+[sub_resource type="Resource" id="Weapon_bow"]
+script = ExtResource("3_weapon")
+weapon_id = "tank_bow"
+display_name = "Heavy bow"
+kind = "cannon"
+reload = 2.2
+damage = 2
+shot_speed = 260.0
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "enemy_tank"
+display_name = "Tank"
+hull_class = 1
+hold_size = 8
+crew_slots = 5
+propulsion = "sail"
+max_speed = 90.0
+turn_factor = 1.3
+mass = 1.55
+length = 112.0
+beam = 46.0
+hull_color = Color(0.3, 0.2, 0.14, 1)
+starting_ammo = 16
+mounts = Array[ShipMount]([SubResource("Mount_bow")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_bow")])
