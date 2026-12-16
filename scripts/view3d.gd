@@ -179,58 +179,87 @@ func _make_shot(proj: Node) -> Dictionary:
 	var ball := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	if style == "harpoon":
-		mesh.radius = 0.45
-		mesh.height = 8.0
+		mesh.radius = 0.7
+		mesh.height = 16.0
 	elif style == "ballista":
-		mesh.radius = 0.55
-		mesh.height = 6.0
+		mesh.radius = 0.85
+		mesh.height = 12.0
 	else:
-		mesh.radius = 1.5
-		mesh.height = 3.0
+		mesh.radius = 2.4
+		mesh.height = 5.2
 	ball.mesh = mesh
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.08, 0.08, 0.09) if style == "cannon" else Color(0.55, 0.4, 0.22)
-	mat.metallic = 0.4 if style == "cannon" else 0.0
-	mat.roughness = 0.35
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if style == "cannon":
+		mat.albedo_color = Color(1.0, 0.82, 0.35)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.72, 0.25)
+		mat.emission_energy_multiplier = 2.4
+	else:
+		mat.albedo_color = Color(0.95, 0.78, 0.42)
+		mat.emission_enabled = true
+		mat.emission = Color(0.8, 0.5, 0.15)
+		mat.emission_energy_multiplier = 1.2
 	ball.material_override = mat
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ball)
+	var streak := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.4, 1.4, 18.0 if style == "cannon" else 14.0)
+	streak.mesh = box
+	var streak_mat := StandardMaterial3D.new()
+	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak_mat.albedo_color = Color(1.0, 0.9, 0.55, 0.55)
+	streak_mat.emission_enabled = true
+	streak_mat.emission = Color(1.0, 0.75, 0.3)
+	streak_mat.emission_energy_multiplier = 1.6
+	streak.material_override = streak_mat
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(streak)
 	var shadow := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 2.2
-	disc.bottom_radius = 2.2
-	disc.height = 0.15
+	disc.top_radius = 5.5
+	disc.bottom_radius = 5.5
+	disc.height = 0.2
 	shadow.mesh = disc
 	var shade := StandardMaterial3D.new()
 	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shade.albedo_color = Color(0.02, 0.03, 0.05, 0.35)
+	shade.albedo_color = Color(0.01, 0.02, 0.04, 0.55)
 	shadow.material_override = shade
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
-	return {"ball": ball, "shadow": shadow}
+	return {"ball": ball, "streak": streak, "shadow": shadow}
 
 func _place_shot(item: Dictionary, proj: Node2D) -> void:
 	var life := float(proj.get("life"))
-	var arc := sin(clampf(life * 3.2, 0.0, PI)) * 26.0
+	var arc := sin(clampf(life * 3.2, 0.0, PI)) * 42.0
 	var style := str(proj.get("style"))
 	if style == "harpoon":
 		arc *= 0.45
 	elif style == "ballista":
 		arc *= 0.7
 	var at: Vector2 = proj.global_position
-	var y := Waves.height(at.x, at.y)
+	var y := Waves.height_at(at.x, at.y)
 	var ball: MeshInstance3D = item["ball"]
+	var streak: MeshInstance3D = item["streak"]
 	var shadow: MeshInstance3D = item["shadow"]
-	ball.global_position = Vector3(at.x, y + arc + 1.5, at.y)
-	shadow.global_position = Vector3(at.x, y + 0.4, at.y)
+	ball.global_position = Vector3(at.x, y + arc + 2.0, at.y)
+	streak.global_position = ball.global_position
+	shadow.global_position = Vector3(at.x, y + 0.5, at.y)
+	shadow.scale = Vector3(lerpf(0.45, 1.15, clampf(arc / 42.0, 0.0, 1.0)), 1.0, 1.0)
 	var dir: Vector2 = proj.direction
-	if dir.length() > 0.01 and style != "cannon":
-		ball.look_at(ball.global_position + Vector3(dir.x, 0, dir.y), Vector3.UP)
+	if dir.length() > 0.01:
+		var aim := ball.global_position + Vector3(dir.x, 0, dir.y)
+		ball.look_at(aim, Vector3.UP)
+		streak.look_at(aim, Vector3.UP)
 
 func _free_shot(item: Dictionary) -> void:
 	if is_instance_valid(item["ball"]):
 		item["ball"].queue_free()
+	if is_instance_valid(item["streak"]):
+		item["streak"].queue_free()
 	if is_instance_valid(item["shadow"]):
 		item["shadow"].queue_free()
 
@@ -263,24 +292,38 @@ func _fx_tick() -> void:
 func _burst(at: Node2D, scale_mul: float) -> void:
 	var ball := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
-	mesh.radius = 6.0 * scale_mul
-	mesh.height = 12.0 * scale_mul
+	mesh.radius = 10.0 * scale_mul
+	mesh.height = 20.0 * scale_mul
 	ball.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.72, 0.35, 0.8)
+	mat.albedo_color = Color(1.0, 0.92, 0.55, 0.95)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.78, 0.28)
+	mat.emission_energy_multiplier = 3.0
 	ball.material_override = mat
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ball)
 	var pos := at.global_position
-	ball.global_position = Vector3(pos.x, Waves.height(pos.x, pos.y) + 4.0, pos.y)
+	var y := Waves.height_at(pos.x, pos.y)
+	ball.global_position = Vector3(pos.x, y + 6.0, pos.y)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.82, 0.45)
+	light.light_energy = 6.0 * scale_mul
+	light.omni_range = 90.0 * scale_mul
+	light.shadow_enabled = false
+	light.position = ball.position
+	add_child(light)
 	var tween := create_tween()
-	tween.tween_property(ball, "scale", Vector3.ONE * (2.4 * scale_mul), 0.45)
-	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.45)
+	tween.tween_property(ball, "scale", Vector3.ONE * (3.2 * scale_mul), 0.16)
+	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.18)
+	tween.parallel().tween_property(light, "light_energy", 0.0, 0.16)
 	tween.finished.connect(func() -> void:
 		if is_instance_valid(ball):
 			ball.queue_free()
+		if is_instance_valid(light):
+			light.queue_free()
 	)
 
 func _make_fx(kind: String) -> MeshInstance3D:
@@ -288,13 +331,13 @@ func _make_fx(kind: String) -> MeshInstance3D:
 	var mesh: Mesh
 	if kind == "smoke" or kind == "slick" or kind == "splinter":
 		var puff := SphereMesh.new()
-		puff.radius = 3.0
-		puff.height = 6.0
+		puff.radius = 5.5 if kind == "smoke" else 4.0
+		puff.height = 11.0 if kind == "smoke" else 8.0
 		mesh = puff
 	else:
 		var ring := TorusMesh.new()
-		ring.inner_radius = 1.2
-		ring.outer_radius = 2.2
+		ring.inner_radius = 2.4
+		ring.outer_radius = 4.6
 		mesh = ring
 	node.mesh = mesh
 	var mat := StandardMaterial3D.new()
@@ -311,23 +354,23 @@ func _place_fx(node: MeshInstance3D, src: Node2D) -> void:
 	var kind := str(src.kind)
 	var t := clampf(float(src.age) / maxf(float(src.life), 0.01), 0.0, 1.0)
 	var at: Vector2 = src.global_position
-	var y := Waves.height(at.x, at.y)
+	var y := Waves.height_at(at.x, at.y)
 	var mat := node.material_override as StandardMaterial3D
 	if kind == "splash":
-		node.global_position = Vector3(at.x, y + 0.6, at.y)
-		node.scale = Vector3.ONE * lerpf(0.4, 3.2, t)
+		node.global_position = Vector3(at.x, y + 1.2, at.y)
+		node.scale = Vector3.ONE * lerpf(0.8, 6.5, t)
 		if mat:
-			mat.albedo_color = Color(0.9, 0.96, 0.98, (1.0 - t) * 0.75)
+			mat.albedo_color = Color(0.92, 0.97, 0.99, (1.0 - t) * 0.9)
 	elif kind == "smoke":
-		node.global_position = Vector3(at.x, y + lerpf(2.0, 14.0, t), at.y)
-		node.scale = Vector3.ONE * lerpf(0.6, 2.4, t)
+		node.global_position = Vector3(at.x, y + lerpf(4.0, 28.0, t), at.y)
+		node.scale = Vector3.ONE * lerpf(1.1, 4.8, t)
 		if mat:
-			mat.albedo_color = Color(0.7, 0.68, 0.64, (1.0 - t) * 0.4)
+			mat.albedo_color = Color(0.62, 0.6, 0.56, (1.0 - t) * 0.55)
 	elif kind == "splinter":
-		node.global_position = Vector3(at.x, y + lerpf(1.0, 6.0, t), at.y)
-		node.scale = Vector3.ONE * lerpf(0.4, 1.6, t)
+		node.global_position = Vector3(at.x, y + lerpf(2.0, 12.0, t), at.y)
+		node.scale = Vector3.ONE * lerpf(0.8, 3.4, t)
 		if mat:
-			mat.albedo_color = Color(0.72, 0.48, 0.24, 1.0 - t)
+			mat.albedo_color = Color(0.78, 0.5, 0.22, 1.0 - t)
 	else:
 		node.global_position = Vector3(at.x, y + 0.3, at.y)
 		node.scale = Vector3(lerpf(1.0, 4.0, t), 0.15, lerpf(0.6, 2.2, t))
@@ -365,27 +408,57 @@ func _foam_tick() -> void:
 				continue
 			var side := Vector2(-travel.y, travel.x).normalized()
 			var fade := (1.0 - float(b.age) / 3.6) * float(b.strength)
-			var wide_a := float(a.width) * (0.7 + float(a.age) * 0.45)
-			var wide_b := float(b.width) * (0.7 + float(b.age) * 0.8)
-			_foam_quad(st, from, to, side, wide_a, wide_b, fade)
+			var wide_a := float(a.width) * (0.55 + float(a.age) * 0.35)
+			var wide_b := float(b.width) * (0.85 + float(b.age) * 0.9)
+			var sink_a := -2.2 * float(a.strength) * (1.0 - float(a.age) / 3.6)
+			var sink_b := -3.4 * float(b.strength) * fade
+			_foam_quad(st, from, to, side, wide_a, wide_b, sink_a, sink_b, Color(0.9, 0.96, 0.97, clampf(fade, 0.0, 0.72)))
 			for sign_v in [-1.0, 1.0]:
 				var sign := float(sign_v)
-				var off_a: Vector2 = side * sign * (8.0 + float(a.age) * 11.0)
-				var off_b: Vector2 = side * sign * (8.0 + float(b.age) * 11.0)
-				_foam_quad(st, from + off_a, to + off_b, side, 2.2, 3.4, fade * 0.55)
+				var arm_a := 4.0 + float(a.age) * 36.0
+				var arm_b := 4.0 + float(b.age) * 36.0
+				var off_a: Vector2 = side * sign * arm_a
+				var off_b: Vector2 = side * sign * arm_b
+				var lift_a := 1.3 * float(a.strength) * (1.0 - float(a.age) / 3.6)
+				var lift_b := 1.8 * float(b.strength) * fade
+				_foam_quad(st, from + off_a, to + off_b, side, 1.6, 2.8, lift_a, lift_b, Color(0.88, 0.94, 0.96, clampf(fade * 0.65, 0.0, 0.45)))
 			any = true
+	_bow_waves(st)
+	any = true
 	if any:
 		foam.mesh = st.commit()
 	else:
 		foam.mesh = null
 
-func _foam_quad(st: SurfaceTool, a: Vector2, b: Vector2, side: Vector2, wide_a: float, wide_b: float, fade: float) -> void:
-	var lift := 0.55
-	var col := Color(0.9, 0.96, 0.97, clampf(fade, 0.0, 0.7))
-	var p1 := _foam_vert(a + side * wide_a, lift)
-	var p2 := _foam_vert(b + side * wide_b, lift)
-	var p3 := _foam_vert(b - side * wide_b, lift)
-	var p4 := _foam_vert(a - side * wide_a, lift)
+func _bow_waves(st: SurfaceTool) -> void:
+	for group_name in ["player", "enemy"]:
+		for node in get_tree().get_nodes_in_group(group_name):
+			if not node is Node2D or not ("velocity" in node):
+				continue
+			var ship := node as Node2D
+			var speed := float((ship.get("velocity") as Vector2).length())
+			if speed < 24.0:
+				continue
+			var reach := 42.0
+			if ship.has_method("length_stern"):
+				reach = float(ship.call("length_stern"))
+			var bow: Vector2 = ship.to_global(Vector2(0, -reach))
+			var forward: Vector2 = -ship.global_transform.y
+			var side := Vector2(-forward.y, forward.x)
+			var push := clampf(speed / 90.0, 0.2, 1.8)
+			var nose: Vector2 = bow + forward * (6.0 + speed * 0.06)
+			var lift := 2.2 + push * 3.4
+			for sign_v in [-1.0, 1.0]:
+				var sign := float(sign_v)
+				var inner: Vector2 = bow + side * sign * 3.0
+				var outer: Vector2 = nose + side * sign * (8.0 + speed * 0.04)
+				_foam_quad(st, inner, outer, side * sign, 1.5, 3.5 + push * 2.0, lift * 0.4, lift, Color(0.94, 0.98, 0.99, 0.55 * push))
+
+func _foam_quad(st: SurfaceTool, a: Vector2, b: Vector2, side: Vector2, wide_a: float, wide_b: float, lift_a: float, lift_b: float, col: Color) -> void:
+	var p1 := _foam_vert(a + side * wide_a, lift_a)
+	var p2 := _foam_vert(b + side * wide_b, lift_b)
+	var p3 := _foam_vert(b - side * wide_b, lift_b)
+	var p4 := _foam_vert(a - side * wide_a, lift_a)
 	st.set_color(col)
 	st.add_vertex(p1)
 	st.set_color(col)
@@ -400,4 +473,4 @@ func _foam_quad(st: SurfaceTool, a: Vector2, b: Vector2, side: Vector2, wide_a: 
 	st.add_vertex(p4)
 
 func _foam_vert(at: Vector2, lift: float) -> Vector3:
-	return Vector3(at.x, Waves.height(at.x, at.y) + lift, at.y)
+	return Vector3(at.x, Waves.height_at(at.x, at.y) + lift, at.y)

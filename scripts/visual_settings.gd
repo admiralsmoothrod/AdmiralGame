@@ -29,25 +29,25 @@ static func cloud_coverage() -> float:
 	return 0.34 if quality == 0 else 0.5
 
 static func ocean_size() -> float:
-	return 2100.0
+	return 3200.0
 
 static func ocean_subdiv() -> int:
 	match clampi(quality, 0, 2):
 		0:
-			return 72
+			return 64
 		2:
-			return 240
+			return 150
 		_:
-			return 180
+			return 100
 
 static func wave_count() -> int:
 	match clampi(quality, 0, 2):
 		0:
-			return 3
+			return 2
 		2:
-			return 5
-		_:
 			return 4
+		_:
+			return 3
 
 static func shadows_on() -> bool:
 	return quality > 0

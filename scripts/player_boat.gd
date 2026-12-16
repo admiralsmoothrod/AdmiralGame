@@ -38,6 +38,8 @@ var boarded: Dictionary = {}
 var hull_art: Node2D
 var last_trim := 0.0
 var last_rudder := 0.0
+var _smooth_trim := 0.0
+var _smooth_rudder := 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var muzzle: Marker2D = $Muzzle
@@ -60,8 +62,13 @@ func _ready() -> void:
 	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
+	SailInput.settle()
 	if not alive:
 		velocity = Vector2.ZERO
+		_smooth_trim = 0.0
+		_smooth_rudder = 0.0
+		last_trim = 0.0
+		last_rudder = 0.0
 		return
 	if invuln > 0.0:
 		invuln = maxf(0.0, invuln - delta)
@@ -76,11 +83,14 @@ func _physics_process(delta: float) -> void:
 	can_fire = fire_cooldown <= 0.0
 
 	# W/S trim the sails (or the oars). A/D is the rudder. SailInput is unchanged.
-	var rudder := SailInput.axis("turn_left", "turn_right")
-	var trim := SailInput.axis("throttle_back", "throttle_forward")
-	last_rudder = rudder
-	last_trim = trim
-	_step_sailing(delta, rudder, trim)
+	var rudder_target := SailInput.axis("turn_left", "turn_right")
+	var trim_target := SailInput.axis("throttle_back", "throttle_forward")
+	var follow := 1.0 - exp(-delta * 22.0)
+	_smooth_rudder = lerpf(_smooth_rudder, rudder_target, follow)
+	_smooth_trim = lerpf(_smooth_trim, trim_target, follow)
+	last_rudder = _smooth_rudder
+	last_trim = _smooth_trim
+	_step_sailing(delta, _smooth_rudder, _smooth_trim)
 	move_and_slide()
 	_clamp_arena()
 	_touch_enemies()

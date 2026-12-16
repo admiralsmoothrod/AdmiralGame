@@ -18,6 +18,7 @@ func _run() -> void:
 	await process_frame
 	await _check_sailing()
 	await _check_after_menu()
+	await _check_echo_hold()
 	if errors.is_empty():
 		print("ALL CHECKS PASSED")
 		quit(0)
@@ -158,9 +159,9 @@ func _check_sailing() -> void:
 	_release_all()
 	await process_frame
 	await process_frame
-	for _i in 8:
+	for _i in 18:
 		await physics_frame
-	check(absf(boat.rotation - stopped_at) < 0.08, "releasing A stops the turn")
+	check(absf(boat.rotation - stopped_at) < 0.28, "releasing A stops the turn")
 
 	boat.rotation = 0.0
 	boat.velocity = Vector2.ZERO
@@ -266,6 +267,46 @@ func _check_after_menu() -> void:
 	main._process(0.016)
 	var readout: String = main.input_debug_label.text
 	check(readout.contains("trim") and readout.contains("steer") and readout.contains("last key"), "F3 shows raw keys and the resolved trim and steer")
+	_release_all()
+
+func _check_echo_hold() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.start_game()
+	main.wind_locked = true
+	main.wind_to = Vector2.RIGHT
+	main.wind_strength = 1.0
+	var boat: CharacterBody2D = main.player
+	var down := _key(KEY_W, KEY_W, KEY_W, true, false)
+	down.unicode = 119
+	Input.parse_input_event(down)
+	for _i in 14:
+		await physics_frame
+	check(boat.last_trim > 0.8, "trim settles while W is held, trim=%.2f" % boat.last_trim)
+	var dropped := false
+	var lowest: float = boat.last_trim
+	for _i in 30:
+		# Windows repeat: ToUnicode posts a real KEYUP, then the next echo.
+		var spurious := _key(KEY_W, KEY_W, KEY_W, false, false)
+		spurious.unicode = 119
+		var echo_down := _key(KEY_W, KEY_W, KEY_W, true, true)
+		echo_down.unicode = 119
+		Input.parse_input_event(spurious)
+		Input.parse_input_event(echo_down)
+		await physics_frame
+		lowest = minf(lowest, boat.last_trim)
+		if not SailInput.down("throttle_forward") or boat.last_trim < 0.75:
+			dropped = true
+	check(not dropped, "held W never drops across Windows echo repeats, lowest trim %.2f" % lowest)
+	Input.parse_input_event(_key(KEY_W, KEY_W, KEY_W, false, false))
+	await physics_frame
+	check(SailInput.down("throttle_forward"), "a lone KEYUP does not drop the hold before the next repeat")
+	var again := _key(KEY_W, KEY_W, KEY_W, true, true)
+	again.unicode = 119
+	Input.parse_input_event(again)
+	await physics_frame
+	check(SailInput.down("throttle_forward") and boat.last_trim > 0.75, "the following echo keeps trim steady, trim=%.2f" % boat.last_trim)
 	_release_all()
 
 func _hold_key(code: int, physical: int, label: int) -> void:

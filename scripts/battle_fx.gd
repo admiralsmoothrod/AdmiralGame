@@ -12,7 +12,14 @@ static func place(host: Node, at: Vector2, fx_kind: String) -> void:
 		return
 	var fx := BattleFx.new()
 	fx.kind = fx_kind
-	fx.life = 1.6 if fx_kind == "slick" else 0.7
+	if fx_kind == "slick":
+		fx.life = 1.6
+	elif fx_kind == "smoke":
+		fx.life = 2.4
+	elif fx_kind == "splash" or fx_kind == "splinter":
+		fx.life = 1.15
+	else:
+		fx.life = 0.7
 	host.add_child(fx)
 	fx.global_position = at
 	fx.z_index = 3 if fx_kind != "slick" else -3

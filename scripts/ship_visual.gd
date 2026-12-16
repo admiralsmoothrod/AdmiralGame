@@ -31,6 +31,10 @@ var bar_fill: MeshInstance3D
 var mark_mesh: MeshInstance3D
 var _prev_yaw := 0.0
 var _spec: Dictionary = {}
+var _buoy_ready := false
+var _buoy_y := 0.0
+var _buoy_pitch := 0.0
+var _buoy_roll := 0.0
 
 func bind(target: Node2D) -> void:
 	body = target
@@ -409,7 +413,6 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	var at: Vector2 = body.global_position
-	var y := Waves.height(at.x, at.y)
 	var art = body.get_node_or_null("HullArt")
 	var sink := 0.0
 	var extra_pitch := 0.0
@@ -420,10 +423,33 @@ func _process(delta: float) -> void:
 		squash = clampf(art.scale.y, 0.2, 1.2)
 		if hull_mat:
 			hull_mat.albedo_color = art.modulate
-	global_position = Vector3(at.x, y - sink, at.y)
 	var bow: Vector2 = body.to_global(Vector2(0, -length * 0.42))
 	var stern: Vector2 = body.to_global(Vector2(0, length * 0.42))
-	var pitch := atan2(Waves.height(bow.x, bow.y) - Waves.height(stern.x, stern.y), length)
+	var port: Vector2 = body.to_global(Vector2(-beam * 0.42, 0))
+	var star: Vector2 = body.to_global(Vector2(beam * 0.42, 0))
+	var bow_h := Waves.height_at(bow.x, bow.y)
+	var stern_h := Waves.height_at(stern.x, stern.y)
+	var port_h := Waves.height_at(port.x, port.y)
+	var star_h := Waves.height_at(star.x, star.y)
+	var surface := (bow_h + stern_h + port_h + star_h) * 0.25
+	var crest := maxf(bow_h, maxf(stern_h, maxf(port_h, star_h)))
+	var deck := maxf(beam * 0.12, 2.0)
+	# Average keeps a draft. The crest term lifts the hull before a peak covers the deck.
+	var target_y := maxf(surface - beam * 0.05, crest - deck)
+	var target_pitch := atan2(bow_h - stern_h, length)
+	var target_roll := atan2(star_h - port_h, beam)
+	if not _buoy_ready:
+		_buoy_y = target_y
+		_buoy_pitch = target_pitch
+		_buoy_roll = target_roll
+		_buoy_ready = true
+	else:
+		var rise := 1.0 - exp(-delta * 12.0)
+		var tilt := 1.0 - exp(-delta * 8.0)
+		_buoy_y = lerpf(_buoy_y, target_y, rise)
+		_buoy_pitch = lerpf(_buoy_pitch, target_pitch, tilt)
+		_buoy_roll = lerpf(_buoy_roll, target_roll, tilt)
+	global_position = Vector3(at.x, _buoy_y - sink, at.y)
 	var yaw := -body.global_rotation
 	var rate := wrapf(body.global_rotation - _prev_yaw, -PI, PI) / maxf(delta, 0.001)
 	_prev_yaw = body.global_rotation
@@ -436,8 +462,8 @@ func _process(delta: float) -> void:
 		speed = float((body.get("velocity") as Vector2).length())
 	var heading: Vector2 = -body.global_transform.y
 	var cross := heading.cross(Waves.wind)
-	var heel := -rudder * clampf(speed / 150.0, 0.0, 1.0) * 0.28 + clampf(cross, -1.0, 1.0) * sail * 0.1
-	rotation = Vector3(pitch + extra_pitch, yaw, heel)
+	var heel := -rudder * clampf(speed / 150.0, 0.0, 1.0) * 0.18 + clampf(cross, -1.0, 1.0) * sail * 0.06
+	rotation = Vector3(_buoy_pitch + extra_pitch, yaw, _buoy_roll + heel)
 	scale = Vector3(squash, squash, squash)
 	_cloth(sail, heading)
 	_row(speed, sail)
