@@ -11,6 +11,7 @@ const SPLASH := preload("res://effects/water_impact.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy_ship.tscn")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const SEA_SHADER := preload("res://shaders/sea.gdshader")
+const SailInput := preload("res://scripts/sail_input.gd")
 
 var state: State = State.TITLE
 var score: int = 0
@@ -43,8 +44,12 @@ var over_score: Label
 var over_wave: Label
 var over_best: Label
 var over_new: Label
+var input_debug: Control
+var input_debug_label: Label
+var input_debug_on := false
 
 func _ready() -> void:
+	SailInput.install()
 	add_to_group("game")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	player = $World/PlayerBoat
@@ -63,7 +68,30 @@ func _ready() -> void:
 	_on_health(player.health, player.max_health)
 	_show_title()
 
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	SailInput.note_key(key)
+	var debug_key := key.keycode == KEY_F3 or key.physical_keycode == KEY_F3 or key.key_label == KEY_F3
+	if debug_key and key.pressed and not key.echo:
+		input_debug_on = not input_debug_on
+		if input_debug:
+			input_debug.visible = input_debug_on
+	# Gameplay keys are claimed before GUI focus navigation. ui_* letter
+	# bindings and a focused control never see them. The Input singleton
+	# already recorded the event, so is_action_pressed still works.
+	if debug_key or SailInput.is_gameplay_key(key):
+		get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
+	_suppress_ime()
+	if state == State.PLAYING:
+		get_viewport().gui_release_focus()
+	if input_debug_on and input_debug_label:
+		var focus := get_viewport().gui_get_focus_owner()
+		var focus_name := str(focus.get_path()) if focus else "(none)"
+		input_debug_label.text = "focus: %s\n%s" % [focus_name, SailInput.debug_text()]
 	if Input.is_action_just_pressed("pause"):
 		if state == State.PLAYING:
 			_set_paused(true)
@@ -481,7 +509,7 @@ func _build_ui() -> void:
 	var sail := _button("Set Sail")
 	sail.pressed.connect(start_game)
 	title_box.add_child(sail)
-	var help := _label("WASD or arrows to sail.  Space or A to fire.\nEsc or Start to pause.", 18)
+	var help := _label("WASD or arrows to sail.  Space to fire.\nEsc or Start to pause.  F3 shows input debug.", 18)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(help)
 	_title_best = best
@@ -512,8 +540,40 @@ func _build_ui() -> void:
 	again.pressed.connect(start_game)
 	over_box.add_child(again)
 	game_over_layer.visible = false
+	_build_input_debug()
+
+func _build_input_debug() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "InputDebug"
+	layer.layer = 40
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	input_debug = _full_control()
+	input_debug.visible = false
+	input_debug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(input_debug)
+	var panel := ColorRect.new()
+	panel.color = Color(0.02, 0.05, 0.08, 0.82)
+	panel.position = Vector2(16, 96)
+	panel.size = Vector2(980, 560)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	input_debug.add_child(panel)
+	input_debug_label = _label("", 15)
+	input_debug_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	input_debug_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	input_debug_label.add_theme_constant_override("outline_size", 3)
+	input_debug_label.position = Vector2(28, 104)
+	input_debug_label.size = Vector2(940, 520)
+	input_debug_label.custom_minimum_size = Vector2(940, 520)
+	input_debug_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	input_debug.add_child(input_debug_label)
 
 var _title_best: Label
+
+func _suppress_ime() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_ime_active(false)
 
 func _refresh_title_best() -> void:
 	if _title_best:

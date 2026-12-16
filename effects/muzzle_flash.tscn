@@ -1,7 +1,6 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/particle.png" id="1_tex"]
-[ext_resource type="Shader" path="res://shaders/heat_shimmer.gdshader" id="2_shader"]
 
 [sub_resource type="Gradient" id="Gradient_muzzle"]
 offsets = PackedFloat32Array(0, 0.25, 0.7, 1)
@@ -23,9 +22,6 @@ scale_max = 1.35
 color = Color(1, 0.95, 0.6, 1)
 color_ramp = SubResource("Gradient_muzzle")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_heat"]
-shader = ExtResource("2_shader")
-
 [node name="MuzzleFlash" type="GPUParticles2D"]
 emitting = false
 amount = 22
@@ -35,13 +31,3 @@ one_shot = true
 explosiveness = 1.0
 visibility_rect = Rect2(-90, -110, 180, 180)
 process_material = SubResource("ParticleProcessMaterial_muzzle")
-
-[node name="Heat" type="GPUParticles2D" parent="."]
-emitting = false
-amount = 10
-texture = ExtResource("1_tex")
-lifetime = 0.2
-one_shot = true
-explosiveness = 1.0
-visibility_rect = Rect2(-80, -100, 160, 160)
-process_material = SubResource("ShaderMaterial_heat")

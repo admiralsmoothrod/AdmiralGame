@@ -13,6 +13,7 @@ const ACCEL := 240.0
 const COAST := 75.0
 const REVERSE_SCALE := 0.45
 const CONTACT_REACH := 64.0
+const SailInput := preload("res://scripts/sail_input.gd")
 
 @export var speed: float = BASE_SPEED
 @export var rotation_speed: float = 2.5
@@ -39,6 +40,7 @@ var fire_cooldown: float = 0.0
 @onready var hurtbox: Area2D = $Hurtbox
 
 func _ready() -> void:
+	SailInput.install()
 	add_to_group("player")
 	motion_mode = MOTION_MODE_FLOATING
 	# Enemies are not solid. Contact is a knockback, not a wall.
@@ -61,10 +63,10 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	can_fire = fire_cooldown <= 0.0
 
-	# Held keys and the stick are read together every tick. Letter keys also
-	# check the physical key so a keycode-only binding cannot drop the hold.
-	var turn := _held_axis("turn_left", "turn_right", [KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
-	var throttle := _held_axis("throttle_back", "throttle_forward", [KEY_S, KEY_DOWN], [KEY_W, KEY_UP])
+	# Actions carry each letter as keycode, physical key, and key label.
+	# The latch covers holds the action map drops (echo, scan code 0).
+	var turn := SailInput.axis("turn_left", "turn_right")
+	var throttle := SailInput.axis("throttle_back", "throttle_forward")
 	rotation += turn * rotation_speed * delta
 	var forward := -global_transform.y
 	var target := forward * throttle * speed
@@ -76,26 +78,8 @@ func _physics_process(delta: float) -> void:
 	_clamp_arena()
 	_touch_enemies()
 
-	if _fire_held() and fire_cooldown <= 0.0:
+	if SailInput.down("fire") and fire_cooldown <= 0.0:
 		_fire_volley()
-
-func _held_axis(negative_action: String, positive_action: String, negative_keys: Array, positive_keys: Array) -> float:
-	var axis := Input.get_axis(negative_action, positive_action)
-	var negative := 0.0
-	var positive := 0.0
-	for key in negative_keys:
-		if Input.is_physical_key_pressed(key) or Input.is_key_pressed(key):
-			negative = 1.0
-	for key in positive_keys:
-		if Input.is_physical_key_pressed(key) or Input.is_key_pressed(key):
-			positive = 1.0
-	var keys := positive - negative
-	if absf(keys) >= absf(axis):
-		return clampf(keys, -1.0, 1.0)
-	return axis
-
-func _fire_held() -> bool:
-	return Input.is_action_pressed("fire") or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_SPACE)
 
 func _touch_enemies() -> void:
 	if invuln > 0.0:
@@ -150,10 +134,6 @@ func _muzzle_flash() -> void:
 	_entities().add_child(flash)
 	flash.restart()
 	flash.emitting = true
-	for child in flash.get_children():
-		if child is GPUParticles2D:
-			child.restart()
-			child.emitting = true
 	get_tree().create_timer(0.22).timeout.connect(func() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()

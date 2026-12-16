@@ -1,9 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://effects/explosion.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/particle.png" id="2_tex"]
-[ext_resource type="Shader" path="res://shaders/glowing_embers.gdshader" id="3_embers"]
-[ext_resource type="Shader" path="res://shaders/particle_tumble.gdshader" id="4_debris"]
 
 [sub_resource type="Gradient" id="Gradient_color"]
 offsets = PackedFloat32Array(0, 0.15, 0.45, 0.75, 1)
@@ -25,12 +23,6 @@ scale_max = 1.5
 color = Color(1, 0.75, 0.3, 1)
 color_ramp = SubResource("Gradient_color")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_embers"]
-shader = ExtResource("3_embers")
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_debris"]
-shader = ExtResource("4_debris")
-
 [node name="Explosion" type="GPUParticles2D"]
 emitting = false
 amount = 70
@@ -42,23 +34,3 @@ randomness = 0.45
 visibility_rect = Rect2(-240, -240, 480, 480)
 process_material = SubResource("ParticleProcessMaterial_explosion")
 script = ExtResource("1_script")
-
-[node name="Embers" type="GPUParticles2D" parent="."]
-emitting = false
-amount = 28
-texture = ExtResource("2_tex")
-lifetime = 0.9
-one_shot = true
-explosiveness = 0.85
-visibility_rect = Rect2(-220, -220, 440, 440)
-process_material = SubResource("ShaderMaterial_embers")
-
-[node name="Debris" type="GPUParticles2D" parent="."]
-emitting = false
-amount = 16
-texture = ExtResource("2_tex")
-lifetime = 0.75
-one_shot = true
-explosiveness = 0.9
-visibility_rect = Rect2(-200, -200, 400, 400)
-process_material = SubResource("ShaderMaterial_debris")
