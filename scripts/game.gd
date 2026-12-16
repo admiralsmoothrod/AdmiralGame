@@ -178,7 +178,7 @@ func spawn_plan(wave_number: int) -> Dictionary:
 		return {"chaser": 2, "tank": 1, "gunner": 1, "boss": 1}
 	return {
 		"chaser": mini(2 + wave_number, 7),
-		"tank": 0 if wave_number < 2 else mini(int(wave_number / 2), 3),
+		"tank": 0 if wave_number < 2 else mini(int(wave_number / 2.0), 3),
 		"gunner": 0 if wave_number < 3 else mini(wave_number - 2, 3),
 		"boss": 0,
 	}
@@ -211,12 +211,12 @@ func on_pickup(kind: int, _body: Node) -> void:
 	_update_hud()
 
 func spawn_explosion(pos: Vector2, scale_mul: float, with_sound: bool = true) -> void:
-	var exp := EXPLOSION.instantiate()
-	exp.scale = Vector2.ONE * scale_mul
-	exp.global_position = pos
-	entities.add_child(exp)
-	if exp.has_method("play"):
-		exp.play()
+	var burst := EXPLOSION.instantiate()
+	burst.scale = Vector2.ONE * scale_mul
+	burst.global_position = pos
+	entities.add_child(burst)
+	if burst.has_method("play"):
+		burst.play()
 	var splash := SPLASH.instantiate()
 	splash.scale = Vector2.ONE * scale_mul
 	splash.global_position = pos
@@ -231,12 +231,12 @@ func shake(amount: float) -> void:
 	if camera and camera.has_method("kick"):
 		camera.kick(amount)
 
-func play_sfx(name: String) -> void:
-	if not sfx.has(name) or sfx[name] == null:
+func play_sfx(clip_name: String) -> void:
+	if not sfx.has(clip_name) or sfx[clip_name] == null:
 		return
 	var voice := AudioStreamPlayer.new()
-	voice.stream = sfx[name]
-	voice.volume_db = -6.0 if name != "explosion" else -3.0
+	voice.stream = sfx[clip_name]
+	voice.volume_db = -6.0 if clip_name != "explosion" else -3.0
 	voice.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(voice)
 	voice.play()
@@ -424,8 +424,8 @@ func _save_score() -> void:
 	config.save(SAVE_PATH)
 
 func _load_audio() -> void:
-	for name in ["shoot", "hit", "enemy_hit", "explosion", "pickup", "game_over"]:
-		sfx[name] = load("res://audio/%s.wav" % name)
+	for clip_name in ["shoot", "hit", "enemy_hit", "explosion", "pickup", "game_over"]:
+		sfx[clip_name] = load("res://audio/%s.wav" % clip_name)
 	var stream: AudioStream = load("res://audio/music.wav")
 	if stream is AudioStreamWAV:
 		stream = stream.duplicate()
@@ -703,7 +703,8 @@ func _build_admiralty() -> void:
 func _clear_admiralty() -> void:
 	for child in admiralty_box.get_children():
 		admiralty_box.remove_child(child)
-		child.free()
+		# The pressed signal of one of these buttons is still running.
+		child.queue_free()
 
 func _show_slot_list() -> void:
 	_clear_admiralty()
