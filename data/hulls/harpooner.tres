@@ -27,6 +27,7 @@ snare_time = 3.5
 script = ExtResource("1_hull")
 hull_id = "harpooner"
 display_name = "Harpooner"
+role_line = "Snag a target, then slow it and drag it in."
 hull_class = 1
 hold_size = 7
 crew_slots = 4

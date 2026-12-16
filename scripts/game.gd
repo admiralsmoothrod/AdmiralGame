@@ -1,6 +1,6 @@
 extends Node2D
 
-## Session flow: title, open sea, pause, game over.
+## Session flow: title, admiralty, open sea, pause, game over.
 
 enum State { TITLE, PLAYING, PAUSED, DYING, GAME_OVER }
 
@@ -54,12 +54,13 @@ var difficulty := "story"
 var hull_id := "cutter"
 var slot_seed := 1
 var wind_rose: Control
-var admiralty: CanvasLayer
+var admiralty: AdmiraltyMenu
 var admiralty_box: VBoxContainer
-var pending_difficulty := "story"
-var pending_hull := "cutter"
+var lose_fitted_gear := true
+var crew_loss := "knocked_out"
+var toggles_chosen := false
+var _menu_nav := {}
 const SLOT_COUNT := 4
-const DIFFICULTIES := ["story", "easy", "normal", "permadeath"]
 
 func _ready() -> void:
 	SailInput.install()
@@ -86,20 +87,25 @@ func _ready() -> void:
 	_show_title()
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
-		return
 	var key := event as InputEventKey
-	SailInput.note_key(key)
-	var debug_key := key.keycode == KEY_F3 or key.physical_keycode == KEY_F3 or key.key_label == KEY_F3
-	if debug_key and key.pressed and not key.echo:
-		input_debug_on = not input_debug_on
-		if input_debug:
-			input_debug.visible = input_debug_on
-	# Gameplay keys are claimed before GUI focus navigation. ui_* letter
-	# bindings and a focused control never see them. The Input singleton
-	# already recorded the event, so is_action_pressed still works.
-	if debug_key or SailInput.is_gameplay_key(key):
-		get_viewport().set_input_as_handled()
+	if key:
+		SailInput.note_key(key)
+		var debug_key := key.keycode == KEY_F3 or key.physical_keycode == KEY_F3 or key.key_label == KEY_F3
+		if debug_key and key.pressed and not key.echo:
+			input_debug_on = not input_debug_on
+			if input_debug:
+				input_debug.visible = input_debug_on
+		if _admiralty_open():
+			_admiralty_input(event)
+			return
+		# Gameplay keys are claimed before GUI focus navigation. ui_* letter
+		# bindings and a focused control never see them. The Input singleton
+		# already recorded the event, so is_action_pressed still works.
+		if debug_key or SailInput.is_gameplay_key(key):
+			get_viewport().set_input_as_handled()
+		return
+	if _admiralty_open():
+		_admiralty_input(event)
 
 func _process(delta: float) -> void:
 	_suppress_ime()
@@ -114,8 +120,10 @@ func _process(delta: float) -> void:
 			_set_paused(true)
 		elif state == State.PAUSED:
 			_set_paused(false)
-	if Input.is_action_just_pressed("ui_accept"):
-		if state == State.TITLE or state == State.GAME_OVER:
+	if not _admiralty_open() and Input.is_action_just_pressed("ui_accept"):
+		if state == State.TITLE:
+			_open_admiralty()
+		elif state == State.GAME_OVER:
 			start_game()
 		elif state == State.PAUSED:
 			_set_paused(false)
@@ -159,6 +167,8 @@ func start_game() -> void:
 	title_layer.visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
+	if admiralty:
+		admiralty.visible = false
 	hud.visible = true
 	_update_hud()
 	toast("Open water")
@@ -300,6 +310,8 @@ func _open_game_over() -> void:
 
 func _show_title() -> void:
 	state = State.TITLE
+	if admiralty:
+		admiralty.visible = false
 	title_layer.visible = true
 	pause_layer.visible = false
 	game_over_layer.visible = false
@@ -491,6 +503,7 @@ func _build_ui() -> void:
 	best.name = "TitleBest"
 	title_box.add_child(best)
 	var sail := _button("Set Sail")
+	sail.name = "TitleSail"
 	sail.pressed.connect(_open_admiralty)
 	title_box.add_child(sail)
 	var help := _label("W and S set the sail.  A and D steer.  Space fires.\nArrows do the same.  Esc or Start pauses.  F3 shows keys.", 18)
@@ -624,106 +637,111 @@ func _step_wind(delta: float) -> void:
 	if wind_rose and wind_rose.has_method("set_wind"):
 		wind_rose.set_wind(wind_to, wind_strength)
 
+func _admiralty_open() -> bool:
+	return admiralty != null and admiralty.visible
+
+func _admiralty_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		_admiralty_joy_nav(event)
+		return
+	if not event.is_pressed():
+		return
+	if event.is_echo() and not (event.is_action("ui_left") or event.is_action("ui_right") or event.is_action("ui_up") or event.is_action("ui_down")):
+		return
+	if event.is_action("ui_cancel"):
+		admiralty.go_back()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action("ui_accept"):
+		admiralty.activate_focused()
+		get_viewport().set_input_as_handled()
+		return
+	var dir := Vector2.ZERO
+	if event.is_action("ui_left"):
+		dir = Vector2.LEFT
+	elif event.is_action("ui_right"):
+		dir = Vector2.RIGHT
+	elif event.is_action("ui_up"):
+		dir = Vector2.UP
+	elif event.is_action("ui_down"):
+		dir = Vector2.DOWN
+	if dir != Vector2.ZERO:
+		admiralty.move_focus(dir)
+		get_viewport().set_input_as_handled()
+
+func _admiralty_joy_nav(event: InputEventJoypadMotion) -> void:
+	var dirs := {
+		"ui_left": Vector2.LEFT,
+		"ui_right": Vector2.RIGHT,
+		"ui_up": Vector2.UP,
+		"ui_down": Vector2.DOWN,
+	}
+	for action in dirs:
+		var down := event.is_action_pressed(action)
+		var was: bool = bool(_menu_nav.get(action, false))
+		if down and not was:
+			admiralty.move_focus(dirs[action])
+			get_viewport().set_input_as_handled()
+		if event.is_action(action):
+			_menu_nav[action] = down
+
 func _open_admiralty() -> void:
+	_menu_nav.clear()
 	title_layer.visible = false
 	game_over_layer.visible = false
+	pause_layer.visible = false
 	admiralty.visible = true
-	_show_slot_list()
+	admiralty.show_slots()
 
 func _build_admiralty() -> void:
-	admiralty = _overlay(15, "Admiralty")
-	admiralty.visible = false
-	admiralty_box = _center_box(admiralty)
-	admiralty_box.offset_top = -300
-	admiralty_box.offset_bottom = 300
-
-func _clear_admiralty() -> void:
-	for child in admiralty_box.get_children():
-		admiralty_box.remove_child(child)
-		# The pressed signal of one of these buttons is still running.
-		child.queue_free()
+	admiralty = AdmiraltyMenu.new()
+	add_child(admiralty)
+	admiralty_box = admiralty.content
 
 func _show_slot_list() -> void:
-	_clear_admiralty()
-	admiralty_box.add_child(_label("Four careers", 40))
-	admiralty_box.add_child(_label("Each slot keeps its own sea.", 18))
-	for i in SLOT_COUNT:
-		var data := _read_slot(i)
-		var text := "Slot %d    empty" % [i + 1]
-		if not data.is_empty():
-			var found: ShipHull = HullCatalog.hull(str(data["hull_id"]))
-			var hull_name := str(data["hull_id"])
-			if found:
-				hull_name = found.display_name
-			text = "Slot %d    %s · %s" % [i + 1, hull_name, str(data["difficulty"])]
-		var button := _button(text)
-		button.pressed.connect(_on_slot_pressed.bind(i))
-		admiralty_box.add_child(button)
-	var back := _button("Back")
-	back.pressed.connect(func() -> void:
-		admiralty.visible = false
-		_show_title()
-	)
-	admiralty_box.add_child(back)
+	admiralty.show_slots()
 
-func _on_slot_pressed(index: int) -> void:
-	slot_index = index
+func _show_new_admiral() -> void:
+	admiralty.begin_draft(slot_index)
+
+func _continue_slot(index: int) -> void:
 	var data := _read_slot(index)
 	if data.is_empty():
-		pending_difficulty = "story"
-		pending_hull = "cutter"
-		_show_new_admiral()
 		return
+	slot_index = index
 	difficulty = str(data["difficulty"])
 	hull_id = str(data["hull_id"])
 	slot_seed = int(data["seed"])
+	lose_fitted_gear = bool(data["lose_fitted_gear"])
+	crew_loss = str(data["crew_loss"])
+	toggles_chosen = true
 	seed(slot_seed)
-	admiralty.visible = false
+	if admiralty:
+		admiralty.visible = false
 	start_game()
 
-func _show_new_admiral() -> void:
-	_clear_admiralty()
-	admiralty_box.add_child(_label("New admiral", 36))
-	admiralty_box.add_theme_constant_override("separation", 6)
-	admiralty_box.add_child(_label("If the ship is lost. Highlighted row is the pick.", 16))
-	for mode in DIFFICULTIES:
-		var button := _choice(_difficulty_label(mode))
-		button.pressed.connect(_pick_difficulty.bind(mode))
-		admiralty_box.add_child(button)
-	admiralty_box.add_child(_label("Starter hull", 16))
-	for item in HullCatalog.all():
-		var picked := "    selected" if item.hull_id == pending_hull else ""
-		var button := _choice(item.display_name + picked)
-		button.pressed.connect(_pick_hull.bind(item.hull_id))
-		admiralty_box.add_child(button)
-	var confirm := _button("Take the helm")
-	confirm.pressed.connect(_confirm_admiral)
-	admiralty_box.add_child(confirm)
+func _commit_new_admiral(index: int, mode: String, picked_hull: String, lose_gear: bool, crew: String) -> void:
+	slot_index = index
+	difficulty = mode
+	hull_id = picked_hull
+	lose_fitted_gear = lose_gear
+	crew_loss = crew
+	toggles_chosen = true
+	slot_seed = randi()
+	if slot_seed == 0:
+		slot_seed = 1
+	seed(slot_seed)
+	if admiralty:
+		admiralty.visible = false
+	start_game()
 
-func _difficulty_label(mode: String) -> String:
-	match mode:
-		"story":
-			return "Story    respawn, lose nothing" if pending_difficulty != "story" else "Story    selected"
-		"easy":
-			return "Easy    lose the hold" if pending_difficulty != "easy" else "Easy    selected"
-		"normal":
-			return "Normal    lose the ship" if pending_difficulty != "normal" else "Normal    selected"
-		_:
-			return "Permadeath    full restart" if pending_difficulty != "permadeath" else "Permadeath    selected"
+func default_lose_fitted_gear(mode: String) -> bool:
+	return mode == "normal"
 
-func _pick_difficulty(mode: String) -> void:
-	pending_difficulty = mode
-	_show_new_admiral.call_deferred()
-
-func _pick_hull(id: String) -> void:
-	pending_hull = id
-	_show_new_admiral.call_deferred()
-
-func _choice(text: String) -> Button:
-	var button := _button(text)
-	button.custom_minimum_size = Vector2(520, 34)
-	button.add_theme_font_size_override("font_size", 18)
-	return button
+func default_crew_loss(mode: String) -> String:
+	if mode == "normal" or mode == "permadeath":
+		return "dead"
+	return "knocked_out"
 
 func _sandbox_loss_note() -> String:
 	match difficulty:
@@ -735,17 +753,6 @@ func _sandbox_loss_note() -> String:
 			return "That career is over."
 		_:
 			return "Story keeps the career."
-
-func _confirm_admiral() -> void:
-	difficulty = pending_difficulty
-	hull_id = pending_hull
-	slot_seed = randi()
-	if slot_seed == 0:
-		slot_seed = 1
-	seed(slot_seed)
-	_save_slot()
-	admiralty.visible = false
-	start_game()
 
 func _slot_path(index: int) -> String:
 	return "user://admirals/slot_%d.cfg" % index
@@ -760,19 +767,21 @@ func _read_slot(index: int) -> Dictionary:
 		"hull_id": str(config.get_value("admiral", "hull_id", "cutter")),
 		"lose_fitted_gear": bool(config.get_value("admiral", "lose_fitted_gear", true)),
 		"crew_loss": str(config.get_value("admiral", "crew_loss", "knocked_out")),
+		"last_played": int(config.get_value("admiral", "last_played", 0)),
 	}
 
 func _save_slot() -> void:
+	if not toggles_chosen:
+		lose_fitted_gear = default_lose_fitted_gear(difficulty)
+		crew_loss = default_crew_loss(difficulty)
 	DirAccess.make_dir_recursive_absolute("user://admirals")
 	var config := ConfigFile.new()
 	config.set_value("admiral", "seed", slot_seed)
 	config.set_value("admiral", "difficulty", difficulty)
 	config.set_value("admiral", "hull_id", hull_id)
-	config.set_value("admiral", "lose_fitted_gear", true)
-	var crew := "knocked_out"
-	if difficulty == "normal" or difficulty == "permadeath":
-		crew = "dead"
-	config.set_value("admiral", "crew_loss", crew)
+	config.set_value("admiral", "lose_fitted_gear", lose_fitted_gear)
+	config.set_value("admiral", "crew_loss", crew_loss)
+	config.set_value("admiral", "last_played", int(Time.get_unix_time_from_system()))
 	config.save(_slot_path(slot_index))
 
 func _clear_slot(index: int) -> void:
