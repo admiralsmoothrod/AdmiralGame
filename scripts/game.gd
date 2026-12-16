@@ -47,6 +47,21 @@ var over_new: Label
 var input_debug: Control
 var input_debug_label: Label
 var input_debug_on := false
+var wind_to := Vector2.RIGHT
+var wind_strength := 0.9
+var wind_phase := 0.0
+var wind_locked := false
+var slot_index := 0
+var difficulty := "story"
+var hull_id := "cutter"
+var slot_seed := 1
+var wind_rose: Control
+var admiralty: CanvasLayer
+var admiralty_box: VBoxContainer
+var pending_difficulty := "story"
+var pending_hull := "cutter"
+const SLOT_COUNT := 4
+const DIFFICULTIES := ["story", "easy", "normal", "permadeath"]
 
 func _ready() -> void:
 	SailInput.install()
@@ -60,6 +75,7 @@ func _ready() -> void:
 	_build_sea()
 	_build_border()
 	_build_ui()
+	_build_admiralty()
 	_load_audio()
 	_load_score()
 	player.health_changed.connect(_on_health)
@@ -108,16 +124,28 @@ func _process(delta: float) -> void:
 		toast_label.visible = toast_time > 0.0
 	if state == State.PLAYING or state == State.PAUSED or state == State.DYING:
 		_update_hud()
+	if state == State.PLAYING:
+		_step_wind(delta)
 	if sea_mat and player:
 		sea_mat.set_shader_parameter("scroll", player.global_position / 90.0)
+	if wind_rose:
+		wind_rose.queue_redraw()
 
 func start_game() -> void:
 	if state == State.PLAYING or state == State.DYING:
 		return
+	if difficulty == "permadeath" and state == State.GAME_OVER:
+		_show_title()
+		_open_admiralty()
+		return
 	run_id += 1
 	intermission = false
 	_clear_entities()
+	if hull_id == "":
+		hull_id = "cutter"
+	player.apply_hull(HullCatalog.hull(hull_id))
 	player.reset_for_run()
+	_save_slot()
 	score = 0
 	wave = 1
 	state = State.PLAYING
@@ -171,13 +199,15 @@ func on_player_hit(_amount: int) -> void:
 
 func on_pickup(kind: int, _body: Node) -> void:
 	play_sfx("pickup")
-	var names := ["Repairs aboard", "Rapid fire", "Spread shot"]
 	if kind == 0 and player.health >= player.max_health:
 		score += 50
 		toast("Hull already sound   +50")
+	elif kind == 0:
+		player.apply_pickup(0)
+		toast("Repairs aboard")
 	else:
-		player.apply_pickup(kind)
-		toast(names[kind])
+		player.apply_pickup(1)
+		toast("Shot locker  +8")
 	_update_hud()
 
 func spawn_explosion(pos: Vector2, scale_mul: float, with_sound: bool = true) -> void:
@@ -261,9 +291,7 @@ func _maybe_drop(enemy: Node) -> void:
 	var boss := int(enemy.kind) == 3
 	if not boss and randf() > 0.34:
 		return
-	var kind := randi() % 3
-	if boss and randf() < 0.65:
-		kind = 0
+	var kind := 0 if boss or randf() < 0.45 else 1
 	var pickup := PICKUP_SCENE.instantiate()
 	pickup.kind = kind
 	pickup.global_position = enemy.global_position + Vector2(randf_range(-24, 24), randf_range(-24, 24))
@@ -324,10 +352,13 @@ func _open_game_over() -> void:
 		high_score = score
 		_save_score()
 	over_score.text = "Score  %d" % score
-	over_wave.text = "Reached wave %d" % wave
+	over_wave.text = "Reached wave %d. %s" % [wave, _sandbox_loss_note()]
 	over_best.text = "Best  %d" % high_score
 	over_new.visible = fresh
 	best_label.text = "Best  %d" % high_score
+	if difficulty == "permadeath":
+		_clear_slot(slot_index)
+		over_wave.text = "That career is over"
 	game_over_layer.visible = true
 	pause_layer.visible = false
 	hud.visible = false
@@ -370,13 +401,17 @@ func _update_hud() -> void:
 	best_label.text = "Best  %d" % high_score
 	var left := get_tree().get_nodes_in_group("enemy").size()
 	wave_label.text = "Wave %d    ·    %d afloat" % [wave, left]
-	level_label.text = "Level %d" % player.level
-	var bits: PackedStringArray = []
-	if player.rapid_time > 0.0:
-		bits.append("Rapid %ds" % int(ceil(player.rapid_time)))
-	if player.spread_time > 0.0:
-		bits.append("Spread %ds" % int(ceil(player.spread_time)))
-	buff_label.text = "   ".join(bits)
+	var hull_name := "Boat"
+	if player.hull:
+		hull_name = player.hull.display_name
+	level_label.text = "%s   ·   Lv %d" % [hull_name, player.level]
+	var drive := "Oars" if player.hull and player.hull.propulsion == "oar" else "Sail"
+	buff_label.text = "%s %d%%    Ammo %d    %s" % [
+		drive,
+		int(round(player.sail_amount * 100.0)),
+		player.ammo,
+		difficulty.capitalize(),
+	]
 
 func _load_score() -> void:
 	var config := ConfigFile.new()
@@ -496,6 +531,14 @@ func _build_ui() -> void:
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.visible = false
 	hud.add_child(toast_label)
+	wind_rose = preload("res://scripts/wind_rose.gd").new()
+	wind_rose.name = "WindRose"
+	wind_rose.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	wind_rose.offset_left = -36
+	wind_rose.offset_right = 36
+	wind_rose.offset_top = 52
+	wind_rose.offset_bottom = 124
+	hud.add_child(wind_rose)
 
 	title_layer = _overlay(10, "Title")
 	var title_box := _center_box(title_layer)
@@ -507,9 +550,9 @@ func _build_ui() -> void:
 	best.name = "TitleBest"
 	title_box.add_child(best)
 	var sail := _button("Set Sail")
-	sail.pressed.connect(start_game)
+	sail.pressed.connect(_open_admiralty)
 	title_box.add_child(sail)
-	var help := _label("WASD or arrows to sail.  Space to fire.\nEsc or Start to pause.  F3 shows input debug.", 18)
+	var help := _label("W and S set the sail.  A and D steer.  Space fires.\nArrows do the same.  Esc or Start pauses.  F3 shows keys.", 18)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(help)
 	_title_best = best
@@ -630,6 +673,170 @@ func _center_box(layer: CanvasLayer) -> VBoxContainer:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
 	return box
+
+func _step_wind(delta: float) -> void:
+	if wind_locked:
+		return
+	wind_phase += delta
+	wind_to = Vector2.RIGHT.rotated(sin(wind_phase * 0.045) * 0.5)
+	wind_strength = clampf(0.84 + sin(wind_phase * 0.08) * 0.1, 0.6, 1.0)
+	if wind_rose and wind_rose.has_method("set_wind"):
+		wind_rose.set_wind(wind_to, wind_strength)
+
+func _open_admiralty() -> void:
+	title_layer.visible = false
+	game_over_layer.visible = false
+	admiralty.visible = true
+	_show_slot_list()
+
+func _build_admiralty() -> void:
+	admiralty = _overlay(15, "Admiralty")
+	admiralty.visible = false
+	admiralty_box = _center_box(admiralty)
+	admiralty_box.offset_top = -300
+	admiralty_box.offset_bottom = 300
+
+func _clear_admiralty() -> void:
+	for child in admiralty_box.get_children():
+		admiralty_box.remove_child(child)
+		child.free()
+
+func _show_slot_list() -> void:
+	_clear_admiralty()
+	admiralty_box.add_child(_label("Four careers", 40))
+	admiralty_box.add_child(_label("Each slot keeps its own sea.", 18))
+	for i in SLOT_COUNT:
+		var data := _read_slot(i)
+		var text := "Slot %d    empty" % [i + 1]
+		if not data.is_empty():
+			var found: ShipHull = HullCatalog.hull(str(data["hull_id"]))
+			var hull_name := str(data["hull_id"])
+			if found:
+				hull_name = found.display_name
+			text = "Slot %d    %s · %s" % [i + 1, hull_name, str(data["difficulty"])]
+		var button := _button(text)
+		button.pressed.connect(_on_slot_pressed.bind(i))
+		admiralty_box.add_child(button)
+	var back := _button("Back")
+	back.pressed.connect(func() -> void:
+		admiralty.visible = false
+		_show_title()
+	)
+	admiralty_box.add_child(back)
+
+func _on_slot_pressed(index: int) -> void:
+	slot_index = index
+	var data := _read_slot(index)
+	if data.is_empty():
+		pending_difficulty = "story"
+		pending_hull = "cutter"
+		_show_new_admiral()
+		return
+	difficulty = str(data["difficulty"])
+	hull_id = str(data["hull_id"])
+	slot_seed = int(data["seed"])
+	seed(slot_seed)
+	admiralty.visible = false
+	start_game()
+
+func _show_new_admiral() -> void:
+	_clear_admiralty()
+	admiralty_box.add_child(_label("New admiral", 36))
+	admiralty_box.add_theme_constant_override("separation", 6)
+	admiralty_box.add_child(_label("If the ship is lost. Highlighted row is the pick.", 16))
+	for mode in DIFFICULTIES:
+		var button := _choice(_difficulty_label(mode))
+		button.pressed.connect(_pick_difficulty.bind(mode))
+		admiralty_box.add_child(button)
+	admiralty_box.add_child(_label("Starter hull", 16))
+	for item in HullCatalog.all():
+		var picked := "    selected" if item.hull_id == pending_hull else ""
+		var button := _choice(item.display_name + picked)
+		button.pressed.connect(_pick_hull.bind(item.hull_id))
+		admiralty_box.add_child(button)
+	var confirm := _button("Take the helm")
+	confirm.pressed.connect(_confirm_admiral)
+	admiralty_box.add_child(confirm)
+
+func _difficulty_label(mode: String) -> String:
+	match mode:
+		"story":
+			return "Story    respawn, lose nothing" if pending_difficulty != "story" else "Story    selected"
+		"easy":
+			return "Easy    lose the hold" if pending_difficulty != "easy" else "Easy    selected"
+		"normal":
+			return "Normal    lose the ship" if pending_difficulty != "normal" else "Normal    selected"
+		_:
+			return "Permadeath    full restart" if pending_difficulty != "permadeath" else "Permadeath    selected"
+
+func _pick_difficulty(mode: String) -> void:
+	pending_difficulty = mode
+	_show_new_admiral.call_deferred()
+
+func _pick_hull(id: String) -> void:
+	pending_hull = id
+	_show_new_admiral.call_deferred()
+
+func _choice(text: String) -> Button:
+	var button := _button(text)
+	button.custom_minimum_size = Vector2(520, 34)
+	button.add_theme_font_size_override("font_size", 18)
+	return button
+
+func _sandbox_loss_note() -> String:
+	match difficulty:
+		"easy":
+			return "On a voyage this would empty the hold."
+		"normal":
+			return "On a voyage this would lose the ship."
+		"permadeath":
+			return "That career is over."
+		_:
+			return "Story keeps the career."
+
+func _confirm_admiral() -> void:
+	difficulty = pending_difficulty
+	hull_id = pending_hull
+	slot_seed = randi()
+	if slot_seed == 0:
+		slot_seed = 1
+	seed(slot_seed)
+	_save_slot()
+	admiralty.visible = false
+	start_game()
+
+func _slot_path(index: int) -> String:
+	return "user://admirals/slot_%d.cfg" % index
+
+func _read_slot(index: int) -> Dictionary:
+	var config := ConfigFile.new()
+	if config.load(_slot_path(index)) != OK:
+		return {}
+	return {
+		"seed": int(config.get_value("admiral", "seed", 1)),
+		"difficulty": str(config.get_value("admiral", "difficulty", "story")),
+		"hull_id": str(config.get_value("admiral", "hull_id", "cutter")),
+		"lose_fitted_gear": bool(config.get_value("admiral", "lose_fitted_gear", true)),
+		"crew_loss": str(config.get_value("admiral", "crew_loss", "knocked_out")),
+	}
+
+func _save_slot() -> void:
+	DirAccess.make_dir_recursive_absolute("user://admirals")
+	var config := ConfigFile.new()
+	config.set_value("admiral", "seed", slot_seed)
+	config.set_value("admiral", "difficulty", difficulty)
+	config.set_value("admiral", "hull_id", hull_id)
+	config.set_value("admiral", "lose_fitted_gear", true)
+	var crew := "knocked_out"
+	if difficulty == "normal" or difficulty == "permadeath":
+		crew = "dead"
+	config.set_value("admiral", "crew_loss", crew)
+	config.save(_slot_path(slot_index))
+
+func _clear_slot(index: int) -> void:
+	var folder := DirAccess.open("user://admirals")
+	if folder:
+		folder.remove("slot_%d.cfg" % index)
 
 func _button(text: String) -> Button:
 	var button := Button.new()

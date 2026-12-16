@@ -8,6 +8,8 @@ extends Area2D
 
 var direction: Vector2 = Vector2.UP
 var from_player: bool = true
+var snare_time: float = 0.0
+var tint: Color = Color(1, 0.93, 0.5)
 
 func setup(dir: Vector2, player_shot: bool, dmg: int) -> void:
 	direction = dir
@@ -23,7 +25,7 @@ func _ready() -> void:
 	if from_player:
 		collision_layer = 4
 		collision_mask = 2
-		$Polygon2D.color = Color(1, 0.93, 0.5)
+		$Polygon2D.color = tint
 	else:
 		collision_layer = 8
 		collision_mask = 1
@@ -48,6 +50,8 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if from_player and body.is_in_group("enemy") and body.has_method("take_damage"):
 		body.take_damage(damage)
+		if snare_time > 0.0 and body.has_method("apply_snare"):
+			body.apply_snare(snare_time)
 		queue_free()
 	elif not from_player and body.is_in_group("player") and body.has_method("take_damage"):
 		body.take_damage(damage)

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_bow"]
+script = ExtResource("2_mount")
+mount_id = "bow"
+arc_name = "bow"
+local_position = Vector2(0, -48)
+facing = -1.570796
+half_arc = 0.35
+size = 1
+
+[sub_resource type="Resource" id="Weapon_cannon"]
+script = ExtResource("3_weapon")
+weapon_id = "light_bow_cannon"
+display_name = "Light bow cannon"
+kind = "cannon"
+reload = 1.45
+damage = 2
+shot_speed = 360.0
+snare_time = 0.0
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "cutter"
+display_name = "Cutter"
+hull_class = 1
+hold_size = 8
+crew_slots = 4
+propulsion = "sail"
+max_speed = 148.0
+turn_factor = 2.15
+mass = 0.9
+length = 96.0
+beam = 26.0
+hull_color = Color(0.42, 0.26, 0.13, 1)
+starting_ammo = 28
+mounts = Array[ShipMount]([SubResource("Mount_bow")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_cannon")])

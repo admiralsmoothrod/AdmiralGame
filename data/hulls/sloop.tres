@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_bow"]
+script = ExtResource("2_mount")
+mount_id = "bow"
+arc_name = "bow"
+local_position = Vector2(0, -40)
+facing = -1.570796
+half_arc = 0.5
+size = 1
+
+[sub_resource type="Resource" id="Weapon_pop"]
+script = ExtResource("3_weapon")
+weapon_id = "pop_gun"
+display_name = "Pop gun"
+kind = "cannon"
+reload = 0.85
+damage = 1
+shot_speed = 340.0
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "sloop"
+display_name = "Fast sloop"
+hull_class = 1
+hold_size = 18
+crew_slots = 4
+propulsion = "sail"
+max_speed = 172.0
+turn_factor = 2.35
+mass = 0.7
+length = 78.0
+beam = 24.0
+hull_color = Color(0.5, 0.32, 0.16, 1)
+starting_ammo = 12
+mounts = Array[ShipMount]([SubResource("Mount_bow")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_pop")])
