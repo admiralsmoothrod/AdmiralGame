@@ -26,6 +26,7 @@ shot_speed = 0.0
 script = ExtResource("1_hull")
 hull_id = "galley"
 display_name = "Oared galley"
+role_line = "Ram and board. Oars, so the wind does not move it."
 hull_class = 1
 hold_size = 6
 crew_slots = 5

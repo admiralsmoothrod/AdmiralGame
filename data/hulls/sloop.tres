@@ -26,6 +26,7 @@ shot_speed = 340.0
 script = ExtResource("1_hull")
 hull_id = "sloop"
 display_name = "Fast sloop"
+role_line = "Weak guns and a large hold. The trader."
 hull_class = 1
 hold_size = 18
 crew_slots = 4

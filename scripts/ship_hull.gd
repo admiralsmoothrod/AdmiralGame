@@ -5,6 +5,7 @@ extends Resource
 
 @export var hull_id: String = ""
 @export var display_name: String = ""
+@export var role_line: String = ""
 @export var hull_class: int = 1
 @export var hold_size: int = 8
 @export var crew_slots: int = 4

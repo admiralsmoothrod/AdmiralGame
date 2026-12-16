@@ -27,6 +27,7 @@ snare_time = 0.0
 script = ExtResource("1_hull")
 hull_id = "cutter"
 display_name = "Cutter"
+role_line = "Aim the whole boat. One slow cannon in the bow."
 hull_class = 1
 hold_size = 8
 crew_slots = 4

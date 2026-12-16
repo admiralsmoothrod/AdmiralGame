@@ -44,6 +44,7 @@ shot_speed = 300.0
 script = ExtResource("1_hull")
 hull_id = "skiff"
 display_name = "Ballista skiff"
+role_line = "Broadsides only. You have to sail across them."
 hull_class = 1
 hold_size = 6
 crew_slots = 4
