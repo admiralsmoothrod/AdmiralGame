@@ -140,7 +140,8 @@ func _check_play() -> void:
 
 	main._show_slot_list()
 	main._show_new_admiral()
-	check(main.admiralty_box.get_child_count() > 8, "the new-admiral screen lists modes and hulls")
+	check(main.find_child("Choice_story", true, false) != null, "a new admiral starts by choosing a sinking mode")
+	check(main.find_child("Choice_cutter", true, false) == null, "the hull choice waits for its own step")
 	main.difficulty = "permadeath"
 	main.slot_index = 3
 	main._save_slot()
