@@ -9,9 +9,6 @@ signal died
 const BASE_SPEED := 165.0
 const BASE_FIRE := 0.36
 const MAX_HEALTH := 8
-const ACCEL := 240.0
-const COAST := 75.0
-const REVERSE_SCALE := 0.45
 const CONTACT_REACH := 64.0
 const SailInput := preload("res://scripts/sail_input.gd")
 
@@ -90,23 +87,22 @@ func _physics_process(delta: float) -> void:
 
 func _step_sailing(delta: float, rudder: float, trim: float) -> void:
 	var stats := _hull_stats()
-	if stats["oar"]:
-		sail_amount = clampf(sail_amount + trim * 0.85 * delta, -REVERSE_SCALE, 1.0)
-	else:
-		sail_amount = clampf(sail_amount + trim * 0.7 * delta, 0.0, 1.0)
-	var forward := -global_transform.y
-	var drive := sail_amount
-	if not stats["oar"]:
-		var wind_to: Vector2 = _wind_to()
-		var wind_strength: float = _wind_strength()
-		drive *= wind_strength * Sailing.point_factor(forward, wind_to)
-	var target_speed := float(stats["max_speed"]) * drive
-	var forward_speed := velocity.dot(forward)
-	var along := move_toward(forward_speed, target_speed, (ACCEL if absf(trim) > 0.05 or drive > 0.2 else COAST) * delta)
-	var lateral := velocity - forward * forward_speed
-	velocity = forward * along + lateral * maxf(0.0, 1.0 - 3.2 * delta)
-	var rate := Sailing.turn_rate(rudder, velocity.length(), float(stats["max_speed"]), float(stats["turn"]))
-	rotation += rate * delta
+	var stepped := Sailing.step(
+		delta,
+		-global_transform.y,
+		velocity,
+		sail_amount,
+		trim,
+		rudder,
+		_wind_to(),
+		_wind_strength(),
+		float(stats["max_speed"]),
+		float(stats["turn"]),
+		bool(stats["oar"])
+	)
+	sail_amount = float(stepped["sail_amount"])
+	velocity = stepped["velocity"]
+	rotation += float(stepped["yaw"])
 
 func _hull_stats() -> Dictionary:
 	if hull == null:
