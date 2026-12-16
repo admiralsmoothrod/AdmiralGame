@@ -176,27 +176,62 @@ func _check_sailing() -> void:
 	_release_all()
 
 func _check_after_menu() -> void:
+	for i in 4:
+		DirAccess.remove_absolute("user://admirals/slot_%d.cfg" % i)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	main._open_admiralty()
+	var title := main.find_child("TitleSail", true, false) as Button
+	check(title != null, "the title has a Set Sail button")
+	title.pressed.emit()
 	await process_frame
-	var grabbed := false
-	for node in main.admiralty.find_children("*", "Button", true, false):
-		if node is Button and node.focus_mode != Control.FOCUS_NONE:
-			node.grab_focus()
-			grabbed = true
-			break
-	check(grabbed, "the admiralty can take keyboard focus")
-	main._commit_new_admiral(0, "story", "cutter", false, "knocked_out")
+	var make := main.find_child("NewCareer_0", true, false) as Button
+	check(make != null, "an empty slot offers a new career")
+	make.pressed.emit()
+	await process_frame
+	var next := main.find_child("NextButton", true, false) as Button
+	check(next != null, "the admiralty has a Next button")
+	next.pressed.emit()
+	await process_frame
+	next.pressed.emit()
+	await process_frame
+	var confirm := main.find_child("ConfirmSail", true, false) as Button
+	check(confirm != null, "the last step is the Set Sail button")
+	confirm.grab_focus()
+	confirm.pressed.emit()
+	await process_frame
 	await process_frame
 	check(not main._admiralty_open(), "the menu closes when the voyage starts")
+	check(main.admiralty.process_mode == Node.PROCESS_MODE_DISABLED, "the closed menu does not keep processing")
+	check(not main.get_tree().paused, "the voyage is not left paused")
 	check(root.get_viewport().gui_get_focus_owner() == null, "leaving the menu releases focus")
 	var letter := InputEventKey.new()
 	letter.keycode = KEY_W
 	letter.pressed = true
 	check(not letter.is_action("ui_up"), "W is not bound as a menu key")
 	var boat: CharacterBody2D = main.player
+	main.wind_locked = true
+	main.wind_to = Vector2.RIGHT
+	main.wind_strength = 1.0
+	boat.sail_amount = 0.2
+	boat.velocity = Vector2.ZERO
+	var physical := InputEventKey.new()
+	physical.device = -1
+	physical.keycode = KEY_NONE
+	physical.physical_keycode = KEY_W
+	physical.key_label = KEY_NONE
+	physical.unicode = 0
+	physical.pressed = true
+	Input.parse_input_event(physical)
+	await process_frame
+	for _i in 36:
+		await physics_frame
+	check(boat.last_trim > 0.5, "physical-only W resolves to sail trim %.2f" % boat.last_trim)
+	check(boat.sail_amount > 0.55, "physical-only W raises sail after the menu, sail=%.2f" % boat.sail_amount)
+	_release_all()
+	await process_frame
+	boat.sail_amount = 0.2
+	boat.velocity = Vector2.ZERO
 	var only_unicode := InputEventKey.new()
 	only_unicode.unicode = 119
 	only_unicode.pressed = true
@@ -204,6 +239,7 @@ func _check_after_menu() -> void:
 	await process_frame
 	for _i in 30:
 		await physics_frame
+	check(boat.sail_amount > 0.45, "a unicode-only W still raises sail after the menu, sail=%.2f" % boat.sail_amount)
 	check(boat.velocity.length() > 40.0, "a unicode-only W still sails after the menu, speed=%.1f" % boat.velocity.length())
 	for key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
 		var up := InputEventKey.new()
@@ -215,9 +251,21 @@ func _check_after_menu() -> void:
 	await process_frame
 	boat.velocity = Vector2.ZERO
 	boat.rotation = 0.0
+	var focus_sink := Button.new()
+	focus_sink.focus_mode = Control.FOCUS_ALL
+	root.add_child(focus_sink)
+	focus_sink.grab_focus()
 	var before := boat.rotation
-	await _hold_key(KEY_A, 0, 0)
-	check(absf(boat.rotation - before) > 0.4, "A still turns after the menu (%.2f)" % absf(boat.rotation - before))
+	Input.parse_input_event(_key(0, KEY_A, 0, true, false))
+	await process_frame
+	for _i in 25:
+		focus_sink.grab_focus()
+		await physics_frame
+	check(absf(boat.rotation - before) > 0.4, "physical-only A turns while a control has focus (%.2f)" % absf(boat.rotation - before))
+	main.input_debug_on = true
+	main._process(0.016)
+	var readout: String = main.input_debug_label.text
+	check(readout.contains("trim") and readout.contains("steer") and readout.contains("last key"), "F3 shows raw keys and the resolved trim and steer")
 	_release_all()
 
 func _hold_key(code: int, physical: int, label: int) -> void:

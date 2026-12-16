@@ -15,6 +15,9 @@ var _canvas: Texture2D
 func _ready() -> void:
 	z_index = 2
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# The 3D hull is the picture at sea. The admiralty preview is not a body.
+	if get_parent() is CharacterBody2D:
+		visible = false
 	_wood = load("res://assets/textures/wood.png")
 	_canvas = load("res://assets/textures/canvas.png")
 

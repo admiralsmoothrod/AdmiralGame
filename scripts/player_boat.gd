@@ -36,6 +36,8 @@ var ammo: int = 24
 var mount_cooldown: Array[float] = []
 var boarded: Dictionary = {}
 var hull_art: Node2D
+var last_trim := 0.0
+var last_rudder := 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var muzzle: Marker2D = $Muzzle
@@ -76,6 +78,8 @@ func _physics_process(delta: float) -> void:
 	# W/S trim the sails (or the oars). A/D is the rudder. SailInput is unchanged.
 	var rudder := SailInput.axis("turn_left", "turn_right")
 	var trim := SailInput.axis("throttle_back", "throttle_forward")
+	last_rudder = rudder
+	last_trim = trim
 	_step_sailing(delta, rudder, trim)
 	move_and_slide()
 	_clamp_arena()

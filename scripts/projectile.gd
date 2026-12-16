@@ -39,6 +39,8 @@ func _ready() -> void:
 		var trail := trail_scene.instantiate()
 		add_child(trail)
 		trail.position = Vector2(0, 8)
+		if get_tree().get_first_node_in_group("view3d"):
+			trail.visible = false
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	get_tree().create_timer(2.4).timeout.connect(_expire)
@@ -48,6 +50,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if get_tree().get_first_node_in_group("view3d"):
+		return
 	var shadow := VisualSettings.shadow_offset(5.0 + sin(minf(life, 1.2) * PI) * 7.0)
 	shadow = shadow.rotated(-global_rotation)
 	draw_circle(shadow, 2.4, Color(0.0, 0.0, 0.02, 0.32))
