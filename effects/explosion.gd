@@ -11,14 +11,8 @@ func _ready() -> void:
 func play(pos: Vector2 = Vector2.ZERO) -> void:
 	if pos != Vector2.ZERO:
 		global_position = pos
-	_burst(self)
-
-func _burst(particles: GPUParticles2D) -> void:
-	particles.restart()
-	particles.emitting = true
-	for child in particles.get_children():
-		if child is GPUParticles2D:
-			_burst(child)
+	restart()
+	emitting = true
 
 func _on_finished() -> void:
 	queue_free()

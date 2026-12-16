@@ -1,8 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://effects/water_impact.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/particle.png" id="2_tex"]
-[ext_resource type="Shader" path="res://shaders/water_foam.gdshader" id="3_foam"]
 
 [sub_resource type="Gradient" id="Gradient_water"]
 offsets = PackedFloat32Array(0, 0.3, 0.7, 1)
@@ -24,9 +23,6 @@ scale_max = 1.05
 color = Color(0.7, 0.9, 1, 0.95)
 color_ramp = SubResource("Gradient_water")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_foam"]
-shader = ExtResource("3_foam")
-
 [node name="WaterImpact" type="GPUParticles2D"]
 emitting = false
 amount = 42
@@ -37,13 +33,3 @@ explosiveness = 0.88
 visibility_rect = Rect2(-200, -180, 400, 360)
 process_material = SubResource("ParticleProcessMaterial_water")
 script = ExtResource("1_script")
-
-[node name="Foam" type="GPUParticles2D" parent="."]
-emitting = false
-amount = 24
-texture = ExtResource("2_tex")
-lifetime = 0.85
-one_shot = true
-explosiveness = 0.8
-visibility_rect = Rect2(-180, -160, 360, 320)
-process_material = SubResource("ShaderMaterial_foam")
