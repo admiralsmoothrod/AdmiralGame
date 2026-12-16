@@ -13,39 +13,29 @@ uniform vec2 sun_dir = vec2(-0.55, -0.78);
 uniform vec2 wind_dir = vec2(1.0, 0.15);
 uniform float detail = 1.0;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash(cell);
-	float b = hash(cell + vec2(1.0, 0.0));
-	float c = hash(cell + vec2(0.0, 1.0));
-	float d = hash(cell + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
 float swell(vec2 world) {
 	vec2 wind = normalize(wind_dir + vec2(0.001));
 	vec2 across = vec2(-wind.y, wind.x);
-	float primary = sin(dot(world, wind) * 1.35 + TIME * 0.38);
-	float cross = sin(dot(world, across) * 1.9 - TIME * 0.27);
-	float chop = sin(dot(world, normalize(wind + across)) * 3.1 + TIME * 0.62);
-	float fine = 0.0;
+	// Incommensurate scales so the pattern does not tile into squares.
+	float primary = sin(dot(world, wind) * 0.37 + TIME * 0.21);
+	float cross = sin(dot(world, wind * 0.55 + across * 0.83) * 0.71 - TIME * 0.16);
+	float chop = sin(dot(world, across * 1.07 + wind * 0.19) * 1.31 + TIME * 0.29);
+	float fine = sin(dot(world, wind * 1.91 + across * 0.37) * 2.17 + TIME * 0.43) * 0.22;
+	float sparkle = 0.0;
 	if (detail > 0.7) {
-		fine = sin(dot(world, wind) * 6.4 + TIME * 0.9) * 0.12;
+		sparkle = sin(dot(world, wind * 3.7 + across * 1.13) * 4.03 - TIME * 0.67) * 0.08;
 	}
-	return primary * 0.52 + cross * 0.3 + chop * 0.16 + fine;
+	return primary * 0.46 + cross * 0.28 + chop * 0.16 + fine + sparkle;
 }
 
 void fragment() {
-	vec2 world = UV * vec2(96.0, 60.0) + scroll;
-	float depth = noise(world * 0.13);
-	depth = mix(depth, noise(world * 0.045 + vec2(2.0, 5.0)), 0.55);
-	float shoal = smoothstep(0.28, 0.72, depth);
+	vec2 world = UV * vec2(70.0, 44.0) + scroll;
+	vec2 wind = normalize(wind_dir + vec2(0.001));
+	vec2 across_foam = vec2(-wind.y, wind.x);
+	float depth = sin(world.x * 0.031 + 1.7) * cos(world.y * 0.023 - 0.6);
+	depth = depth * 0.5 + 0.5;
+	depth = mix(depth, sin(world.x * 0.07 - world.y * 0.05) * 0.5 + 0.5, 0.45);
+	float shoal = smoothstep(0.34, 0.78, depth);
 	vec3 water = mix(deep_color.rgb, shoal_color.rgb, shoal);
 	water = mix(water, mid_color.rgb, 0.28);
 
@@ -58,9 +48,8 @@ void fragment() {
 	vec3 half_vec = normalize(light + view);
 	float ndl = clamp(dot(normal, light), 0.0, 1.0);
 	float spec = pow(clamp(dot(normal, half_vec), 0.0, 1.0), 90.0);
-	water *= 0.8 + 0.22 * ndl;
-	float glitter = smoothstep(0.62, 0.92, noise(world * 1.7 + vec2(TIME * 0.15, -TIME * 0.08)));
-	water += vec3(0.95, 0.97, 0.9) * spec * glitter * 0.42;
+	water *= 0.78 + 0.26 * ndl;
+	water += vec3(0.98, 0.99, 0.93) * spec * 0.55;
 
 	float fres = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.6);
 	water = mix(water, sky_color.rgb, fres * 0.38);
@@ -69,12 +58,10 @@ void fragment() {
 	cau = smoothstep(0.35, 0.95, cau * 0.5 + 0.5);
 	water += vec3(0.2, 0.35, 0.32) * cau * shoal * 0.28;
 
-	float crest = smoothstep(0.58, 0.92, height * 0.5 + 0.5);
-	float foam_mask = smoothstep(0.4, 0.78, noise(world * 2.6 + wind_dir * TIME * 0.15));
-	water = mix(water, foam_color.rgb, crest * foam_mask * 0.72);
-
-	float streak = smoothstep(0.78, 0.95, noise(world * vec2(1.2, 4.5) + vec2(0.0, TIME * 0.2)));
-	water = mix(water, foam_color.rgb, streak * crest * 0.35);
+	float crest = smoothstep(0.62, 0.9, height * 0.5 + 0.5);
+	float foam_break = sin(dot(world, wind) * 2.6 + TIME * 0.4) * sin(dot(world, across_foam) * 1.4);
+	float foam_mask = smoothstep(0.15, 0.85, foam_break * 0.5 + 0.5);
+	water = mix(water, foam_color.rgb, crest * foam_mask * 0.55);
 
 	COLOR = vec4(water, 1.0);
 }
