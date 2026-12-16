@@ -38,6 +38,7 @@ var sail_amount: float = 0.6
 var ammo: int = 24
 var mount_cooldown: Array[float] = []
 var boarded: Dictionary = {}
+var hull_art: Node2D
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var muzzle: Marker2D = $Muzzle
@@ -50,8 +51,13 @@ func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 	# Enemies are not solid. Contact is a knockback, not a wall.
 	collision_mask = 0
-	if wake_scene and wake_point.get_child_count() == 0:
-		wake_point.add_child(wake_scene.instantiate())
+	# The wake lives in the world. No particle layer on the hull.
+	hull_art = preload("res://scripts/hull_art.gd").new()
+	hull_art.name = "HullArt"
+	add_child(hull_art)
+	sprite.visible = false
+	if hull:
+		hull_art.configure_from_hull(hull)
 	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
@@ -63,6 +69,8 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = Color(1, 0.45, 0.4) if sin(invuln * 28.0) > 0.0 else Color.WHITE
 	else:
 		sprite.modulate = Color.WHITE
+	if hull_art:
+		hull_art.modulate = sprite.modulate
 	rapid_time = maxf(0.0, rapid_time - delta)
 	spread_time = maxf(0.0, spread_time - delta)
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
@@ -132,6 +140,8 @@ func apply_hull(next: ShipHull) -> void:
 		ammo = hull.starting_ammo
 		sail_amount = 0.55 if hull.propulsion == "sail" else 0.0
 	boarded.clear()
+	if hull_art and hull:
+		hull_art.configure_from_hull(hull)
 
 func _tick_mounts(delta: float) -> void:
 	for i in mount_cooldown.size():
@@ -213,7 +223,7 @@ func _muzzle_flash() -> void:
 	if muzzle_flash_scene == null:
 		return
 	var flash := muzzle_flash_scene.instantiate()
-	flash.global_position = muzzle.global_position
+	flash.global_position = _bow_point()
 	flash.global_rotation = global_rotation
 	_entities().add_child(flash)
 	flash.restart()
@@ -222,6 +232,25 @@ func _muzzle_flash() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()
 	)
+
+func _bow_point() -> Vector2:
+	if hull == null or hull.mounts.is_empty():
+		return muzzle.global_position
+	var bow: Vector2 = hull.mounts[0].local_position
+	for mount in hull.mounts:
+		if mount.local_position.y < bow.y:
+			bow = mount.local_position
+	return to_global(bow)
+
+func length_stern() -> float:
+	if hull:
+		return hull.length * 0.46
+	return 48.0
+
+func wake_beam() -> float:
+	if hull:
+		return hull.beam * 0.45
+	return 14.0
 
 func _entities() -> Node:
 	var node := get_tree().get_first_node_in_group("entities")
@@ -294,4 +323,7 @@ func reset_for_run() -> void:
 	hurtbox.monitoring = true
 	sprite.modulate = Color.WHITE
 	sprite.self_modulate = Color.WHITE
+	if hull_art:
+		hull_art.modulate = Color.WHITE
+		hull_art.scale = Vector2.ONE
 	health_changed.emit(health, max_health)

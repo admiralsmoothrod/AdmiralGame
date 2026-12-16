@@ -36,6 +36,11 @@ func _ready() -> void:
 	collision_mask = 0
 	player = get_tree().get_first_node_in_group("player")
 	_apply_kind()
+	var art := preload("res://scripts/hull_art.gd").new()
+	art.name = "HullArt"
+	add_child(art)
+	art.configure_enemy(kind)
+	sprite.visible = false
 	_update_bar()
 
 func is_in_grace() -> bool:
@@ -198,11 +203,18 @@ func take_damage(amount: int) -> void:
 			spark.emitting = true
 
 func _flash() -> void:
-	sprite.modulate = Color(2.2, 2.2, 2.2)
+	_paint(Color(2.2, 2.2, 2.2))
 	get_tree().create_timer(0.06).timeout.connect(func() -> void:
-		if is_instance_valid(sprite) and not dead:
-			sprite.modulate = base_modulate
+		if not dead:
+			_paint(base_modulate)
 	)
+
+func _paint(color: Color) -> void:
+	if is_instance_valid(sprite):
+		sprite.modulate = color
+	var art := get_node_or_null("HullArt")
+	if art:
+		art.modulate = color
 
 func _update_bar() -> void:
 	queue_redraw()
@@ -239,13 +251,30 @@ func die() -> void:
 	set_physics_process(false)
 	if game and game.has_method("on_enemy_killed"):
 		game.on_enemy_killed(self)
-	if is_instance_valid(sprite):
-		var sink := create_tween()
+	var art := get_node_or_null("HullArt") as Node2D
+	var sink := create_tween()
+	if art:
+		sink.tween_property(art, "modulate:a", 0.0, 0.42)
+		sink.parallel().tween_property(art, "scale", Vector2(0.45, 0.18), 0.42)
+		sink.finished.connect(queue_free)
+	elif is_instance_valid(sprite):
 		sink.tween_property(sprite, "modulate:a", 0.0, 0.42)
 		sink.parallel().tween_property(sprite, "scale", sprite.scale * Vector2(0.45, 0.18), 0.42)
 		sink.finished.connect(queue_free)
 	else:
 		queue_free()
+
+func length_stern() -> float:
+	var art := get_node_or_null("HullArt")
+	if art:
+		return float(art.length) * 0.46
+	return 40.0
+
+func wake_beam() -> float:
+	var art := get_node_or_null("HullArt")
+	if art:
+		return float(art.beam) * 0.4
+	return 14.0
 
 func _entities() -> Node:
 	var node := get_tree().get_first_node_in_group("entities")
