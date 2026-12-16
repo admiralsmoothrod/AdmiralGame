@@ -419,7 +419,7 @@ func _build_grade() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/grade.gdshader")
-	mat.set_shader_parameter("strength", 0.12 if VisualSettings.quality == 0 else 0.22)
+	mat.set_shader_parameter("strength", 0.04)
 	veil.material = mat
 	layer.add_child(veil)
 
