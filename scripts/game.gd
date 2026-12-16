@@ -126,8 +126,8 @@ func _process(delta: float) -> void:
 		_update_hud()
 	if state == State.PLAYING:
 		_step_wind(delta)
-	if sea_mat and player:
-		sea_mat.set_shader_parameter("scroll", player.global_position / 90.0)
+	if sea_mat:
+		sea_mat.set_shader_parameter("scroll", wind_to * wind_phase * 0.05)
 	if wind_rose:
 		wind_rose.queue_redraw()
 
@@ -450,6 +450,10 @@ func _build_sea() -> void:
 	sea_mat = mat
 	$World.add_child(sea)
 	$World.move_child(sea, 0)
+	var ribbon := preload("res://scripts/wake_ribbon.gd").new()
+	ribbon.name = "WakeRibbon"
+	$World.add_child(ribbon)
+	$World.move_child(ribbon, 1)
 
 func _build_border() -> void:
 	var line := Line2D.new()
