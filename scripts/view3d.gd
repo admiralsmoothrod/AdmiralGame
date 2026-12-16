@@ -4,10 +4,13 @@ extends Node3D
 
 const Waves = preload("res://scripts/ocean_waves.gd")
 const OCEAN_SHADER := preload("res://shaders/ocean.gdshader")
+const BED_SHADER := preload("res://shaders/seabed.gdshader")
 
 var camera: Camera3D
 var ocean: MeshInstance3D
 var ocean_mat: ShaderMaterial
+var seabed: MeshInstance3D
+var seabed_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var foam: MeshInstance3D
 var _ships: Dictionary = {}
@@ -22,6 +25,7 @@ func _ready() -> void:
 	_environment()
 	_sun()
 	_camera()
+	_seabed()
 	_ocean()
 	_foam_mesh()
 
@@ -34,9 +38,9 @@ func _environment() -> void:
 	env.ambient_light_energy = 0.62
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.00022
-	env.fog_light_color = Color(0.66, 0.76, 0.84)
-	env.fog_aerial_perspective = 0.35
+	env.fog_density = 0.00003
+	env.fog_light_color = Color(0.55, 0.66, 0.76)
+	env.fog_aerial_perspective = 0.05
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -64,6 +68,22 @@ func _camera() -> void:
 	if VisualSettings.quality > 0:
 		get_viewport().msaa_3d = Viewport.MSAA_2X if VisualSettings.quality == 1 else Viewport.MSAA_4X
 
+func _seabed() -> void:
+	var span := VisualSettings.ocean_size()
+	var subdiv := VisualSettings.bed_subdiv()
+	var plane := PlaneMesh.new()
+	plane.orientation = PlaneMesh.FACE_Y
+	plane.size = Vector2(span, span)
+	plane.subdivide_width = subdiv
+	plane.subdivide_depth = subdiv
+	seabed = MeshInstance3D.new()
+	seabed.mesh = plane
+	seabed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	seabed_mat = ShaderMaterial.new()
+	seabed_mat.shader = BED_SHADER
+	seabed.material_override = seabed_mat
+	add_child(seabed)
+
 func _ocean() -> void:
 	var subdiv := VisualSettings.ocean_subdiv()
 	var span := VisualSettings.ocean_size()
@@ -77,10 +97,9 @@ func _ocean() -> void:
 	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ocean_mat = ShaderMaterial.new()
 	ocean_mat.shader = OCEAN_SHADER
-	ocean_mat.set_shader_parameter("detail_a", Waves.detail_normal(3))
-	ocean_mat.set_shader_parameter("detail_b", Waves.detail_normal(11))
 	var sun_to := -Vector3(0.48, -1.2, 0.68).normalized()
 	ocean_mat.set_shader_parameter("sun_dir", sun_to)
+	ocean_mat.render_priority = 1
 	ocean.material_override = ocean_mat
 	add_child(ocean)
 
@@ -93,6 +112,7 @@ func _foam_mesh() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.render_priority = 2
 	foam.material_override = mat
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(foam)
@@ -103,8 +123,15 @@ func _process(delta: float) -> void:
 	if game and "wind_to" in game:
 		wind = game.wind_to
 	Waves.advance(delta, wind)
+	var seed_value := 1.0
+	if game and "slot_seed" in game:
+		seed_value = float(game.slot_seed)
+	var focus := _focus_point()
+	Waves.set_view(focus, seed_value)
 	if ocean_mat:
 		Waves.apply(ocean_mat)
+	if seabed_mat:
+		Waves.apply_bed(seabed_mat)
 	if sun:
 		sun.shadow_enabled = VisualSettings.shadows_on()
 	_follow()
@@ -114,21 +141,30 @@ func _process(delta: float) -> void:
 	_hide_flat_particles()
 	_foam_tick()
 
-func _follow() -> void:
-	var focus := Vector2.ZERO
+func _focus_point() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player")
 	if player is Node2D:
-		focus = (player as Node2D).global_position
+		return (player as Node2D).global_position
+	return Vector2.ZERO
+
+func _follow() -> void:
+	var focus := _focus_point()
 	var shake := Vector2.ZERO
 	var cam2d := get_viewport().get_camera_2d()
 	if cam2d:
 		shake = cam2d.offset
 	var target := Vector3(focus.x + shake.x, 0.0, focus.y + shake.y)
 	var pull := clampf(camera_scale, 0.35, 1.6)
-	camera.global_position = target + Vector3(0.0, 1500.0 * pull, 640.0 * pull)
+	camera.global_position = target + Vector3(0.0, 900.0 * pull, 380.0 * pull)
 	camera.look_at(target, Vector3(0, 0, -1))
+	# The mesh origin follows the boat. Shaders sample local.xz plus a wrapped
+	# world phase, so the pattern stays nailed to the world and does not slide
+	# with the camera.
+	var origin := Vector3(focus.x, 0.0, focus.y)
 	if ocean:
-		ocean.global_position = Vector3(target.x, 0.0, target.z)
+		ocean.global_position = origin
+	if seabed:
+		seabed.global_position = origin
 
 func _ships_tick() -> void:
 	var seen := {}
@@ -410,18 +446,18 @@ func _foam_tick() -> void:
 			var fade := (1.0 - float(b.age) / 3.6) * float(b.strength)
 			var wide_a := float(a.width) * (0.55 + float(a.age) * 0.35)
 			var wide_b := float(b.width) * (0.85 + float(b.age) * 0.9)
-			var sink_a := -2.2 * float(a.strength) * (1.0 - float(a.age) / 3.6)
-			var sink_b := -3.4 * float(b.strength) * fade
-			_foam_quad(st, from, to, side, wide_a, wide_b, sink_a, sink_b, Color(0.9, 0.96, 0.97, clampf(fade, 0.0, 0.72)))
+			var sink_a := -1.1 * float(a.strength) * (1.0 - float(a.age) / 3.6)
+			var sink_b := -1.6 * float(b.strength) * fade
+			_foam_quad(st, from, to, side, wide_a * 0.65, wide_b * 0.65, sink_a, sink_b, Color(0.9, 0.96, 0.97, clampf(fade * 0.55, 0.0, 0.4)))
 			for sign_v in [-1.0, 1.0]:
 				var sign := float(sign_v)
 				var arm_a := 4.0 + float(a.age) * 36.0
 				var arm_b := 4.0 + float(b.age) * 36.0
 				var off_a: Vector2 = side * sign * arm_a
 				var off_b: Vector2 = side * sign * arm_b
-				var lift_a := 1.3 * float(a.strength) * (1.0 - float(a.age) / 3.6)
-				var lift_b := 1.8 * float(b.strength) * fade
-				_foam_quad(st, from + off_a, to + off_b, side, 1.6, 2.8, lift_a, lift_b, Color(0.88, 0.94, 0.96, clampf(fade * 0.65, 0.0, 0.45)))
+				var lift_a := 0.7 * float(a.strength) * (1.0 - float(a.age) / 3.6)
+				var lift_b := 0.9 * float(b.strength) * fade
+				_foam_quad(st, from + off_a, to + off_b, side, 1.4, 2.2, lift_a, lift_b, Color(0.88, 0.94, 0.96, clampf(fade * 0.4, 0.0, 0.28)))
 			any = true
 	_bow_waves(st)
 	any = true

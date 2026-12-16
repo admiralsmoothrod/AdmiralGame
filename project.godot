@@ -135,5 +135,6 @@ fire={
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+shading/overrides/force_vertex_shading=false
 environment/defaults/default_clear_color=Color(0.02, 0.12, 0.24, 1)
 textures/canvas_textures/default_texture_filter=1
