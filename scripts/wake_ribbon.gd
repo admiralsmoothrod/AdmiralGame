@@ -61,6 +61,8 @@ func _draw() -> void:
 	for body in get_tree().get_nodes_in_group("enemy"):
 		_bow_wave(body)
 	for id in trails.keys():
+		_kelvin(trails[id])
+	for id in trails.keys():
 		var points: Array = trails[id]
 		for i in range(1, points.size()):
 			var a: Dictionary = points[i - 1]
@@ -74,9 +76,9 @@ func _draw() -> void:
 			# fails to triangulate.
 			var side := Vector2(-travel.y, travel.x).normalized()
 			var age_b := float(b.age)
-			var wobble := sin(age_b * 7.0 + b.at.x * 0.04) * age_b * 5.0
-			var wide_a := float(a.width) * (1.0 + float(a.age) * 0.55)
-			var wide_b := float(b.width) * (1.0 + age_b * 0.9)
+			var wobble := sin(age_b * 11.0 + b.at.x * 0.07) * age_b * 7.0
+			var wide_a := float(a.width) * (0.55 + float(a.age) * 0.35)
+			var wide_b := float(b.width) * (0.55 + age_b * 0.7)
 			var foam := Color(0.86, 0.94, 0.95, 0.34 * fade)
 			draw_colored_polygon(PackedVector2Array([
 				a.at + side * wide_a,
@@ -88,6 +90,24 @@ func _draw() -> void:
 			var mid_a: Vector2 = a.at
 			var mid_b: Vector2 = b.at
 			draw_line(mid_a, mid_b, core, maxf(1.5, float(b.width) * 0.22))
+
+func _kelvin(points: Array) -> void:
+	# 19.5 degrees is the Kelvin wedge. Older samples sit farther out, so the
+	# two arms diverge behind the ship and follow a turn.
+	var spread := 0.35
+	for sign in [-1.0, 1.0]:
+		for i in range(1, points.size()):
+			var a: Dictionary = points[i - 1]
+			var b: Dictionary = points[i]
+			var travel: Vector2 = b.at - a.at
+			if travel.length_squared() < 1.0:
+				continue
+			var side := Vector2(-travel.y, travel.x).normalized()
+			var fade := (1.0 - float(b.age) / LIFE) * float(b.strength)
+			var off_a: Vector2 = side * float(sign) * (6.0 + float(a.age) * 34.0 * spread)
+			var off_b: Vector2 = side * float(sign) * (6.0 + float(b.age) * 34.0 * spread)
+			var col := Color(0.82, 0.9, 0.93, 0.22 * fade)
+			draw_line(a.at + off_a, b.at + off_b, col, maxf(1.2, 2.4 * fade))
 
 func _bow_wave(body: Node) -> void:
 	if not body is Node2D or not ("velocity" in body):
@@ -104,5 +124,6 @@ func _bow_wave(body: Node) -> void:
 	var wide := 6.0 + speed * 0.045
 	var alpha := clampf(speed / 170.0, 0.12, 0.62)
 	var foam := Color(0.93, 0.97, 0.98, alpha)
-	draw_line(bow + side * 3.0, nose + side * wide, foam, 2.4)
-	draw_line(bow - side * 3.0, nose - side * wide, foam, 2.4)
+	draw_line(bow + side * 3.0, nose + side * wide, foam, 2.2 + speed * 0.01)
+	draw_line(bow - side * 3.0, nose - side * wide, foam, 2.2 + speed * 0.01)
+	draw_circle(nose, 1.5 + speed * 0.01, Color(1, 1, 1, alpha * 0.7))
