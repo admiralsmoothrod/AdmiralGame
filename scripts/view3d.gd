@@ -3,12 +3,12 @@ extends Node3D
 ## Top-down 3D picture. The boats keep sailing in 2D.
 
 const Waves = preload("res://scripts/ocean_waves.gd")
-const OCEAN_SHADER := preload("res://shaders/ocean.gdshader")
 const BED_SHADER := preload("res://shaders/seabed.gdshader")
+const WATER_SCRIPT := preload("res://addons/ocean_waves/water.gd")
+const CASCADE := preload("res://addons/ocean_waves/wave_cascade_parameters.gd")
 
 var camera: Camera3D
-var ocean: MeshInstance3D
-var ocean_mat: ShaderMaterial
+var ocean: Node3D
 var seabed: MeshInstance3D
 var seabed_mat: ShaderMaterial
 var sun: DirectionalLight3D
@@ -31,16 +31,25 @@ func _ready() -> void:
 
 func _environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.63, 0.75, 0.86)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.58, 0.66, 0.74)
-	env.ambient_light_energy = 0.62
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.32, 0.52, 0.78)
+	sky_mat.sky_horizon_color = Color(0.7, 0.78, 0.84)
+	sky_mat.ground_horizon_color = Color(0.4, 0.48, 0.52)
+	sky_mat.ground_bottom_color = Color(0.1, 0.14, 0.16)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.9
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.00003
-	env.fog_light_color = Color(0.55, 0.66, 0.76)
-	env.fog_aerial_perspective = 0.05
+	env.fog_density = 0.000025
+	env.fog_light_color = Color(0.62, 0.72, 0.8)
+	env.fog_aerial_perspective = 0.04
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -48,7 +57,7 @@ func _environment() -> void:
 func _sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.96, 0.88)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.05
 	sun.shadow_enabled = VisualSettings.shadows_on()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 2200.0
@@ -85,23 +94,54 @@ func _seabed() -> void:
 	add_child(seabed)
 
 func _ocean() -> void:
-	var subdiv := VisualSettings.ocean_subdiv()
-	var span := VisualSettings.ocean_size()
-	var plane := PlaneMesh.new()
-	plane.orientation = PlaneMesh.FACE_Y
-	plane.size = Vector2(span, span)
-	plane.subdivide_width = subdiv
-	plane.subdivide_depth = subdiv
-	ocean = MeshInstance3D.new()
-	ocean.mesh = plane
-	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ocean_mat = ShaderMaterial.new()
-	ocean_mat.shader = OCEAN_SHADER
-	var sun_to := -Vector3(0.48, -1.2, 0.68).normalized()
-	ocean_mat.set_shader_parameter("sun_dir", sun_to)
-	ocean_mat.render_priority = 1
-	ocean.material_override = ocean_mat
-	add_child(ocean)
+	if RenderingServer.get_rendering_device() == null:
+		return
+	var water: Node3D = WATER_SCRIPT.new()
+	water.name = "FFTOcean"
+	add_child(water)
+	var q := clampi(VisualSettings.quality, 0, 2)
+	water.map_size = 128 if q == 0 else (512 if q == 2 else 256)
+	water.mesh_quality = 0 if q == 0 else (2 if q == 2 else 1)
+	water.updates_per_second = 20.0 if q == 0 else (40.0 if q == 2 else 30.0)
+	water.displacement_updates_per_second = 8 if q == 0 else 12
+	if q == 0:
+		water.scale = Vector3(4, 1, 4)
+	elif q == 1:
+		water.scale = Vector3(4, 1, 4)
+	else:
+		water.scale = Vector3(1.5, 1, 1.5)
+	water.water_color = Color(0.015, 0.07, 0.09)
+	water.foam_color = Color(0.93, 0.95, 0.92)
+	water.parameters = _cascades(q)
+	ocean = water
+	Waves.bind_water(water)
+
+func _cascades(q: int) -> Array[WaveCascadeParameters]:
+	# Tile length, displacement, swell, detail. Tiles stay larger than the
+	# view so a cascade does not stamp a repeating patch across the frame.
+	var specs := [
+		[1200.0, 1.7, 0.9, 0.22],
+		[420.0, 0.55, 0.35, 0.5],
+		[160.0, 0.18, 0.12, 0.8],
+		[70.0, 0.06, 0.04, 1.0],
+	]
+	var count := 2 if q == 0 else (4 if q == 2 else 3)
+	var list: Array[WaveCascadeParameters] = []
+	for i in count:
+		var spec: Array = specs[i]
+		var params := CASCADE.new() as WaveCascadeParameters
+		params.tile_length = Vector2(float(spec[0]), float(spec[0]))
+		params.displacement_scale = float(spec[1])
+		params.normal_scale = 1.05
+		params.swell = float(spec[2])
+		params.detail = float(spec[3])
+		params.spread = 0.32
+		params.whitecap = 0.7
+		params.foam_amount = 2.4
+		params.wind_speed = 12.0
+		params.fetch_length = 400.0
+		list.append(params)
+	return list
 
 func _foam_mesh() -> void:
 	foam = MeshInstance3D.new()
@@ -128,10 +168,9 @@ func _process(delta: float) -> void:
 		seed_value = float(game.slot_seed)
 	var focus := _focus_point()
 	Waves.set_view(focus, seed_value)
-	if ocean_mat:
-		Waves.apply(ocean_mat)
 	if seabed_mat:
 		Waves.apply_bed(seabed_mat)
+	_feed_wind(wind)
 	if sun:
 		sun.shadow_enabled = VisualSettings.shadows_on()
 	_follow()
@@ -140,6 +179,21 @@ func _process(delta: float) -> void:
 	_fx_tick()
 	_hide_flat_particles()
 	_foam_tick()
+
+func _feed_wind(wind: Vector2) -> void:
+	if ocean == null or not ("parameters" in ocean):
+		return
+	var game := get_tree().get_first_node_in_group("game")
+	var strength := 0.9
+	if game and "wind_strength" in game:
+		strength = float(game.wind_strength)
+	var degrees := rad_to_deg(atan2(wind.y, wind.x))
+	var speed := lerpf(7.0, 16.0, clampf(strength, 0.0, 1.0))
+	for params in ocean.parameters:
+		if absf(float(params.wind_direction) - degrees) > 2.0:
+			params.wind_direction = degrees
+		if absf(float(params.wind_speed) - speed) > 0.6:
+			params.wind_speed = speed
 
 func _focus_point() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player")
@@ -155,7 +209,7 @@ func _follow() -> void:
 		shake = cam2d.offset
 	var target := Vector3(focus.x + shake.x, 0.0, focus.y + shake.y)
 	var pull := clampf(camera_scale, 0.35, 1.6)
-	camera.global_position = target + Vector3(0.0, 900.0 * pull, 380.0 * pull)
+	camera.global_position = target + Vector3(0.0, 720.0 * pull, 306.0 * pull)
 	camera.look_at(target, Vector3(0, 0, -1))
 	# The mesh origin follows the boat. Shaders sample local.xz plus a wrapped
 	# world phase, so the pattern stays nailed to the world and does not slide
@@ -221,8 +275,8 @@ func _make_shot(proj: Node) -> Dictionary:
 		mesh.radius = 0.85
 		mesh.height = 12.0
 	else:
-		mesh.radius = 2.4
-		mesh.height = 5.2
+		mesh.radius = 4.2
+		mesh.height = 9.0
 	ball.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -241,7 +295,7 @@ func _make_shot(proj: Node) -> Dictionary:
 	add_child(ball)
 	var streak := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(1.4, 1.4, 18.0 if style == "cannon" else 14.0)
+	box.size = Vector3(2.4, 2.4, 26.0 if style == "cannon" else 16.0)
 	streak.mesh = box
 	var streak_mat := StandardMaterial3D.new()
 	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

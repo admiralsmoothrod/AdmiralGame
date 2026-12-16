@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Admiral Game"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
 [display]
@@ -133,8 +133,33 @@ fire={
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
+rendering_device/driver.windows="vulkan"
 shading/overrides/force_vertex_shading=false
 environment/defaults/default_clear_color=Color(0.02, 0.12, 0.24, 1)
 textures/canvas_textures/default_texture_filter=1
+anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+displacements={
+"type": "sampler2DArray",
+"value": ""
+}
+normals={
+"type": "sampler2DArray",
+"value": ""
+}
+water_color={
+"type": "color",
+"value": Color(0.02, 0.08, 0.1, 1)
+}
+foam_color={
+"type": "color",
+"value": Color(0.85, 0.9, 0.88, 1)
+}
+num_cascades={
+"type": "uint",
+"value": 0
+}

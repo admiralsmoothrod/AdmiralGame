@@ -17,6 +17,7 @@ static var time := 0.0
 static var wind := Vector2.RIGHT
 static var cam := Vector2.ZERO
 static var world_seed := 1.0
+static var _water: Node = null
 
 static func advance(delta: float, wind_to: Vector2) -> void:
 	time += delta
@@ -39,7 +40,12 @@ static func height(x: float, z: float) -> float:
 
 ## Height of the surface that actually sits at this world point.
 ## sample() is the height of the rest vertex that then slides sideways.
+static func bind_water(node: Node) -> void:
+	_water = node
+
 static func height_at(x: float, z: float) -> float:
+	if _water and is_instance_valid(_water) and _water.has_method("get_wave_height"):
+		return _water.get_wave_height(Vector3(x, 0.0, z))
 	var moved := sample(x, z)
 	var rest_x := x - (moved.x - x)
 	var rest_z := z - (moved.z - z)
