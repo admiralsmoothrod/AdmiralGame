@@ -192,9 +192,13 @@ func _fire_volley() -> void:
 		proj.speed = weapon.shot_speed
 		proj.snare_time = weapon.snare_time
 		if weapon.kind == "ballista":
+			proj.style = "ballista"
 			proj.tint = Color(0.75, 0.55, 0.3)
 		elif weapon.kind == "harpoon":
+			proj.style = "harpoon"
 			proj.tint = Color(0.85, 0.9, 0.95)
+		else:
+			proj.style = "cannon"
 		ammo -= 1
 		proj.global_position = to_global(mount.local_position)
 		proj.global_rotation = dir.angle() + PI * 0.5
@@ -226,6 +230,9 @@ func _muzzle_flash() -> void:
 	_entities().add_child(flash)
 	flash.restart()
 	flash.emitting = true
+	var host := _entities()
+	if host:
+		BattleFx.place(host, flash.global_position, "smoke")
 	get_tree().create_timer(0.22).timeout.connect(func() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()
@@ -250,6 +257,16 @@ func wake_beam() -> float:
 		return hull.beam * 0.45
 	return 14.0
 
+func add_hull_mark() -> void:
+	if hull_art and hull_art.has_method("add_mark"):
+		hull_art.add_mark(Vector2(randf_range(-beam_span(), beam_span()), randf_range(-length_span(), length_span())))
+
+func beam_span() -> float:
+	return hull.beam * 0.2 if hull else 8.0
+
+func length_span() -> float:
+	return hull.length * 0.2 if hull else 12.0
+
 func _entities() -> Node:
 	var node := get_tree().get_first_node_in_group("entities")
 	return node if node else get_tree().current_scene
@@ -258,6 +275,7 @@ func take_damage(amount: int) -> void:
 	if not alive or invuln > 0.0 or amount <= 0:
 		return
 	health = maxi(0, health - amount)
+	add_hull_mark()
 	invuln = 0.9
 	health_changed.emit(health, max_health)
 	var game := get_tree().get_first_node_in_group("game")
@@ -293,6 +311,13 @@ func _die() -> void:
 		var boom_pos := global_position
 		if game and game.has_method("spawn_explosion"):
 			game.spawn_explosion(boom_pos, 1.4)
+	var host := _entities()
+	if host:
+		BattleFx.place(host, global_position, "slick")
+	if hull_art:
+		var sink := create_tween()
+		sink.tween_property(hull_art, "modulate:a", 0.2, 0.7)
+		sink.parallel().tween_property(hull_art, "rotation", 0.55, 0.7)
 	died.emit()
 
 func reset_for_run() -> void:

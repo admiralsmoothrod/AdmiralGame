@@ -2,7 +2,7 @@ extends Node2D
 
 ## World-space wake. It is not parented to a hull, and it is not particles.
 
-const LIFE := 2.6
+const LIFE := 3.6
 const MIN_STEP := 7.0
 
 var trails: Dictionary = {}
@@ -56,6 +56,10 @@ func _sample(body: Node) -> void:
 	trails[id] = points
 
 func _draw() -> void:
+	for body in get_tree().get_nodes_in_group("player"):
+		_bow_wave(body)
+	for body in get_tree().get_nodes_in_group("enemy"):
+		_bow_wave(body)
 	for id in trails.keys():
 		var points: Array = trails[id]
 		for i in range(1, points.size()):
@@ -69,14 +73,36 @@ func _draw() -> void:
 			# own side folds the quad when a hull yaws, and that polygon
 			# fails to triangulate.
 			var side := Vector2(-travel.y, travel.x).normalized()
-			var foam := Color(0.82, 0.92, 0.93, 0.28 * fade)
+			var age_b := float(b.age)
+			var wobble := sin(age_b * 7.0 + b.at.x * 0.04) * age_b * 5.0
+			var wide_a := float(a.width) * (1.0 + float(a.age) * 0.55)
+			var wide_b := float(b.width) * (1.0 + age_b * 0.9)
+			var foam := Color(0.86, 0.94, 0.95, 0.34 * fade)
 			draw_colored_polygon(PackedVector2Array([
-				a.at + side * float(a.width),
-				b.at + side * float(b.width),
-				b.at - side * float(b.width),
-				a.at - side * float(a.width),
+				a.at + side * wide_a,
+				b.at + side * wide_b + side * wobble,
+				b.at - side * wide_b + side * wobble,
+				a.at - side * wide_a,
 			]), foam)
 			var core := Color(0.93, 0.97, 0.96, 0.2 * fade)
 			var mid_a: Vector2 = a.at
 			var mid_b: Vector2 = b.at
-			draw_line(mid_a, mid_b, core, maxf(1.5, float(b.width) * 0.25))
+			draw_line(mid_a, mid_b, core, maxf(1.5, float(b.width) * 0.22))
+
+func _bow_wave(body: Node) -> void:
+	if not body is Node2D or not ("velocity" in body):
+		return
+	var ship := body as Node2D
+	var speed := float((ship.get("velocity") as Vector2).length())
+	if speed < 28.0:
+		return
+	var reach := float(ship.call("length_stern")) if ship.has_method("length_stern") else 42.0
+	var bow: Vector2 = ship.to_global(Vector2(0, -reach))
+	var forward: Vector2 = -ship.global_transform.y
+	var side := Vector2(-forward.y, forward.x)
+	var nose := bow + forward * (8.0 + speed * 0.08)
+	var wide := 6.0 + speed * 0.045
+	var alpha := clampf(speed / 170.0, 0.12, 0.62)
+	var foam := Color(0.93, 0.97, 0.98, alpha)
+	draw_line(bow + side * 3.0, nose + side * wide, foam, 2.4)
+	draw_line(bow - side * 3.0, nose - side * wide, foam, 2.4)

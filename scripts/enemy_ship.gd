@@ -397,6 +397,9 @@ func die() -> void:
 			boom = 1.5
 		Kind.BOSS:
 			boom = 2.2
+	var host := _entities()
+	if host:
+		BattleFx.place(host, global_position, "slick")
 	if game and game.has_method("spawn_explosion"):
 		game.spawn_explosion(global_position, boom, true)
 		if kind == Kind.BOSS:
@@ -413,8 +416,9 @@ func die() -> void:
 	var art := get_node_or_null("HullArt") as Node2D
 	var sink := create_tween()
 	if art:
-		sink.tween_property(art, "modulate:a", 0.0, 0.42)
-		sink.parallel().tween_property(art, "scale", Vector2(0.45, 0.18), 0.42)
+		sink.tween_property(art, "modulate:a", 0.0, 0.7)
+		sink.parallel().tween_property(art, "scale", Vector2(0.42, 0.14), 0.7)
+		sink.parallel().tween_property(art, "rotation", 0.6, 0.7)
 		sink.finished.connect(queue_free)
 	elif is_instance_valid(sprite):
 		sink.tween_property(sprite, "modulate:a", 0.0, 0.42)
@@ -422,6 +426,16 @@ func die() -> void:
 		sink.finished.connect(queue_free)
 	else:
 		queue_free()
+
+func add_hull_mark() -> void:
+	var art := get_node_or_null("HullArt")
+	if art and art.has_method("add_mark"):
+		var wide := 10.0
+		var long := 14.0
+		if hull:
+			wide = hull.beam * 0.2
+			long = hull.length * 0.18
+		art.add_mark(Vector2(randf_range(-wide, wide), randf_range(-long, long)))
 
 func length_stern() -> float:
 	var art := get_node_or_null("HullArt")
