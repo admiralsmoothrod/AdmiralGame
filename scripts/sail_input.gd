@@ -149,7 +149,21 @@ static func _codes(key: InputEventKey) -> Array[int]:
 		codes.append(int(key.physical_keycode))
 	if key.key_label != KEY_NONE and int(key.key_label) not in codes:
 		codes.append(int(key.key_label))
+	# Some layouts and IMEs deliver the letter only as unicode.
+	var from_char := _unicode_key(key.unicode)
+	if from_char != 0 and from_char not in codes:
+		codes.append(from_char)
 	return codes
+
+static func _unicode_key(unicode: int) -> int:
+	if unicode >= 97 and unicode <= 122:
+		unicode -= 32
+	if unicode == KEY_W or unicode == KEY_A or unicode == KEY_S or unicode == KEY_D or unicode == KEY_SPACE:
+		return unicode
+	return 0
+
+static func release_latches() -> void:
+	held.clear()
 
 static func _is_gameplay_code(code: int) -> bool:
 	for action in ACTIONS:

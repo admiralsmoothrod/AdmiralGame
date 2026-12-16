@@ -17,6 +17,7 @@ func _run() -> void:
 	_check_effects()
 	await process_frame
 	await _check_sailing()
+	await _check_after_menu()
 	if errors.is_empty():
 		print("ALL CHECKS PASSED")
 		quit(0)
@@ -172,6 +173,51 @@ func _check_sailing() -> void:
 		await physics_frame
 	check(absf(boat.rotation) > 0.4, "held right arrow turns while a control has focus")
 	check(_count_shots(main) > shots_before, "held space fires together with the turn")
+	_release_all()
+
+func _check_after_menu() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main._open_admiralty()
+	await process_frame
+	var grabbed := false
+	for node in main.admiralty.find_children("*", "Button", true, false):
+		if node is Button and node.focus_mode != Control.FOCUS_NONE:
+			node.grab_focus()
+			grabbed = true
+			break
+	check(grabbed, "the admiralty can take keyboard focus")
+	main._commit_new_admiral(0, "story", "cutter", false, "knocked_out")
+	await process_frame
+	check(not main._admiralty_open(), "the menu closes when the voyage starts")
+	check(root.get_viewport().gui_get_focus_owner() == null, "leaving the menu releases focus")
+	var letter := InputEventKey.new()
+	letter.keycode = KEY_W
+	letter.pressed = true
+	check(not letter.is_action("ui_up"), "W is not bound as a menu key")
+	var boat: CharacterBody2D = main.player
+	var only_unicode := InputEventKey.new()
+	only_unicode.unicode = 119
+	only_unicode.pressed = true
+	Input.parse_input_event(only_unicode)
+	await process_frame
+	for _i in 30:
+		await physics_frame
+	check(boat.velocity.length() > 40.0, "a unicode-only W still sails after the menu, speed=%.1f" % boat.velocity.length())
+	for key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+		var up := InputEventKey.new()
+		up.keycode = key
+		up.unicode = 119 if key == KEY_W else 0
+		up.pressed = false
+		Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	await process_frame
+	boat.velocity = Vector2.ZERO
+	boat.rotation = 0.0
+	var before := boat.rotation
+	await _hold_key(KEY_A, 0, 0)
+	check(absf(boat.rotation - before) > 0.4, "A still turns after the menu (%.2f)" % absf(boat.rotation - before))
 	_release_all()
 
 func _hold_key(code: int, physical: int, label: int) -> void:

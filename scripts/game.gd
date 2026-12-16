@@ -96,8 +96,15 @@ func _input(event: InputEvent) -> void:
 			if input_debug:
 				input_debug.visible = input_debug_on
 		if _admiralty_open():
+			# The menu uses arrows and Enter. Sailing keys must not stay
+			# latched, or the boat sails itself the moment the menu closes.
+			if SailInput.is_gameplay_key(key):
+				SailInput.release_latches()
 			_admiralty_input(event)
+			get_viewport().set_input_as_handled()
 			return
+		if state == State.PLAYING:
+			get_viewport().gui_release_focus()
 		# Gameplay keys are claimed before GUI focus navigation. ui_* letter
 		# bindings and a focused control never see them. The Input singleton
 		# already recorded the event, so is_action_pressed still works.
@@ -162,6 +169,9 @@ func start_game() -> void:
 	score = 0
 	state = State.PLAYING
 	get_tree().paused = false
+	# Leaving the Admiralty must not leave a focused button or a stuck key.
+	SailInput.install()
+	SailInput.release_latches()
 	get_viewport().gui_release_focus()
 	if music:
 		music.stream_paused = false
@@ -460,12 +470,15 @@ func _build_ui() -> void:
 	wave_label.offset_right = 220
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.add_child(wave_label)
-	level_label = _label("Level 1", 28)
+	level_label = _label("Level 1", 22)
 	level_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	level_label.offset_left = -220
-	level_label.offset_top = 18
-	level_label.offset_right = -28
+	level_label.offset_left = -560
+	level_label.offset_top = 14
+	level_label.offset_right = -16
+	level_label.offset_bottom = 52
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	level_label.clip_text = false
+	level_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hud.add_child(level_label)
 	var bar_bg := ColorRect.new()
 	bar_bg.color = Color(0, 0, 0, 0.55)

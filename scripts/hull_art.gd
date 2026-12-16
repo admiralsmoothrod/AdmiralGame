@@ -69,6 +69,7 @@ func add_mark(local_pos: Vector2) -> void:
 func _draw() -> void:
 	var hull := _shifted(_hull_points())
 	_shadow(hull)
+	_waterline(hull)
 	_wood_hull(hull)
 	_deck()
 	_weapons()
@@ -100,6 +101,19 @@ func _shadow(points: PackedVector2Array) -> void:
 		for point in points:
 			faded.append(point + base + extra)
 		draw_colored_polygon(faded, Color(0.01, 0.015, 0.03, 0.09 - float(i) * 0.015))
+
+func _waterline(points: PackedVector2Array) -> void:
+	var boat := get_parent()
+	var speed := 0.0
+	if boat and "velocity" in boat:
+		speed = float((boat.get("velocity") as Vector2).length())
+	if speed < 18.0:
+		return
+	var fringe := PackedVector2Array()
+	for point in points:
+		fringe.append(point * 1.14)
+	var alpha := clampf(speed / 180.0, 0.08, 0.4)
+	draw_colored_polygon(fringe, Color(0.9, 0.96, 0.97, alpha))
 
 func _wood_hull(points: PackedVector2Array) -> void:
 	var colors := PackedColorArray()
@@ -240,6 +254,12 @@ func _gunwale(points: PackedVector2Array) -> void:
 	var sun_local := global_transform.basis_xform_inv(sun)
 	var highlight := wood.lightened(0.45)
 	highlight.a = 0.85
+	var rail := PackedVector2Array()
+	for point in points:
+		rail.append(point)
+	if rail.size() > 2:
+		rail.append(points[0])
+		draw_polyline(rail, Color(0.86, 0.8, 0.68, 0.7), 1.4)
 	for i in points.size():
 		var a: Vector2 = points[i]
 		var b: Vector2 = points[(i + 1) % points.size()]
@@ -254,6 +274,9 @@ func _sails() -> void:
 		return
 	var wind := _wind_local()
 	var lean := Vector2(wind.x, wind.y * 0.25).limit_length(1.0)
+	if _luffing():
+		amount *= 0.28
+		lean += Vector2(sin(Time.get_ticks_msec() * 0.01) * 0.35, 0.0)
 	if profile == "skiff":
 		var lateen := PackedVector2Array([
 			Vector2(-beam * 0.42, length * 0.02),
@@ -276,6 +299,24 @@ func _sails() -> void:
 		var jib_clew := jib_foot + Vector2(beam * 0.15, 10.0) + lean * (10.0 * amount)
 		draw_line(Vector2(0, -length * 0.16), jib_head, Color(0.28, 0.18, 0.1), 1.6)
 		_sail_cloth(PackedVector2Array([jib_foot, jib_head, jib_clew]), amount * 0.85)
+	_rig(mast if profile != "skiff" else Vector2(0, -length * 0.2), amount)
+
+func _luffing() -> bool:
+	var game := get_tree().get_first_node_in_group("game")
+	var wind := Vector2.RIGHT
+	if game and "wind_to" in game:
+		wind = game.wind_to
+	return Sailing.point_factor(-global_transform.y, wind) < 0.16
+
+func _rig(mast: Vector2, amount: float) -> void:
+	if amount < 0.05:
+		return
+	var head := mast + Vector2(0, -length * 0.55 * amount)
+	var rope := Color(0.22, 0.16, 0.12, 0.75)
+	draw_line(mast, head, Color(0.28, 0.18, 0.1), 2.2)
+	draw_line(Vector2(-beam * 0.32, length * 0.02), head, rope, 1.0)
+	draw_line(Vector2(beam * 0.32, length * 0.02), head, rope, 1.0)
+	draw_line(Vector2(0, -length * 0.38), head, rope, 1.0)
 
 func _sail_cloth(points: PackedVector2Array, amount: float) -> void:
 	var torn := _hurt()
