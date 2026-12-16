@@ -95,6 +95,20 @@ Sailing mimics real life more than the current arcade boat. This replaces "coast
 
 Aiming a bow gun still means aiming the hull. On a sailing ship that is a real maneuver, not a pivot.
 
+## Dispositions
+
+Ships on the water are not a wave. Most of them are about their own work: a patrol, a short route, or a loiter, sailed on the same wind as the player. You choose the fight. The bay keeps about six sails and replaces one every 12 seconds. A flagship is uncommon and territorial.
+
+A ship becomes hostile in three ways.
+
+- You fire on it or hit it. Ships of the same faction within 200px join. Out to 620px they might, and the chance falls off with distance.
+- You crowd it while looking dangerous. The threat radius starts at 260px, grows if you are stronger or your bow points at them, and stays between 120 and 480. They go wary first (sheer off, a gold mark) and attack if you stay on them for 2.5 seconds. A flagship's own water is 460px, and that wait is shorter.
+- It is short of supplies (below 0.35) and you look easy: hull under half, a lower class, or two fewer crew berths. Every 5 seconds it rolls a 10% chance to come raiding.
+
+Hostile ships break off when their hull is under 28%, when you clearly outmatch a ship that is already hurt, or when they cannot find you for 8 seconds past 1050px. They flee, then settle back to calm after about 6 seconds clear.
+
+Marks above a ship: dim for calm, gold for wary, red for hostile, pale blue for fleeing. The HUD names a ship when it turns on you. The numbers live in `scripts/disposition.gd`.
+
 ## Crew, boarding, and the map
 
 These are still proposals. The owner has not signed off on the details. They are here so the roadmap has somewhere to go.

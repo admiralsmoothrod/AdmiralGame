@@ -1,6 +1,6 @@
 extends Node2D
 
-## Session flow: title, waves, pause, game over.
+## Session flow: title, open sea, pause, game over.
 
 enum State { TITLE, PLAYING, PAUSED, DYING, GAME_OVER }
 
@@ -8,7 +8,6 @@ const ARENA := Rect2(-2600, -1700, 5200, 3400)
 const SAVE_PATH := "user://admiral_highscore.cfg"
 const EXPLOSION := preload("res://effects/explosion.tscn")
 const SPLASH := preload("res://effects/water_impact.tscn")
-const ENEMY_SCENE := preload("res://scenes/enemy_ship.tscn")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const SEA_SHADER := preload("res://shaders/sea.gdshader")
 const SailInput := preload("res://scripts/sail_input.gd")
@@ -16,9 +15,8 @@ const SailInput := preload("res://scripts/sail_input.gd")
 var state: State = State.TITLE
 var score: int = 0
 var high_score: int = 0
-var wave: int = 1
+var traffic: Node
 var run_id: int = 0
-var intermission: bool = false
 var toast_time: float = 0.0
 
 var player: CharacterBody2D
@@ -70,6 +68,9 @@ func _ready() -> void:
 	player = $World/PlayerBoat
 	entities = $World/Entities
 	entities.add_to_group("entities")
+	traffic = preload("res://scripts/sea_traffic.gd").new()
+	traffic.name = "SeaTraffic"
+	add_child(traffic)
 	$World.process_mode = Node.PROCESS_MODE_PAUSABLE
 	camera = player.get_node("Camera2D")
 	_build_sea()
@@ -126,6 +127,8 @@ func _process(delta: float) -> void:
 		_update_hud()
 	if state == State.PLAYING:
 		_step_wind(delta)
+		if traffic and traffic.has_method("tick"):
+			traffic.tick(delta)
 	if sea_mat:
 		sea_mat.set_shader_parameter("scroll", wind_to * wind_phase * 0.05)
 	if wind_rose:
@@ -139,7 +142,6 @@ func start_game() -> void:
 		_open_admiralty()
 		return
 	run_id += 1
-	intermission = false
 	_clear_entities()
 	if hull_id == "":
 		hull_id = "cutter"
@@ -147,7 +149,6 @@ func start_game() -> void:
 	player.reset_for_run()
 	_save_slot()
 	score = 0
-	wave = 1
 	state = State.PLAYING
 	get_tree().paused = false
 	get_viewport().gui_release_focus()
@@ -160,8 +161,9 @@ func start_game() -> void:
 	game_over_layer.visible = false
 	hud.visible = true
 	_update_hud()
-	toast("Wave 1")
-	_spawn_wave()
+	toast("Open water")
+	if traffic and traffic.has_method("fill"):
+		traffic.fill()
 
 func arena_rect() -> Rect2:
 	return ARENA
@@ -173,16 +175,6 @@ func clamp_to_arena(pos: Vector2, margin: float = 48.0) -> Vector2:
 		clampf(pos.y, box.position.y, box.end.y)
 	)
 
-func spawn_plan(wave_number: int) -> Dictionary:
-	if wave_number > 0 and wave_number % 4 == 0:
-		return {"chaser": 2, "tank": 1, "gunner": 1, "boss": 1}
-	return {
-		"chaser": mini(2 + wave_number, 7),
-		"tank": 0 if wave_number < 2 else mini(int(wave_number / 2.0), 3),
-		"gunner": 0 if wave_number < 3 else mini(wave_number - 2, 3),
-		"boss": 0,
-	}
-
 func on_enemy_killed(enemy: Node) -> void:
 	if state != State.PLAYING and state != State.DYING:
 		return
@@ -190,7 +182,6 @@ func on_enemy_killed(enemy: Node) -> void:
 	player.note_kill()
 	_maybe_drop(enemy)
 	_update_hud()
-	call_deferred("_check_wave_clear")
 
 func on_player_hit(_amount: int) -> void:
 	shake(7.0)
@@ -254,39 +245,6 @@ func toast(text: String) -> void:
 	toast_label.modulate.a = 1.0
 	toast_time = 1.7
 
-func _spawn_wave() -> void:
-	var plan := spawn_plan(wave)
-	for key in ["chaser", "tank", "gunner", "boss"]:
-		var kind := _kind_id(key)
-		for _i in int(plan[key]):
-			_spawn_enemy(kind)
-
-func _kind_id(key: String) -> int:
-	match key:
-		"tank":
-			return 1
-		"gunner":
-			return 2
-		"boss":
-			return 3
-		_:
-			return 0
-
-func _spawn_enemy(kind: int) -> void:
-	var enemy := ENEMY_SCENE.instantiate()
-	enemy.kind = kind
-	enemy.wave_number = wave
-	var angle := randf() * TAU
-	var pos := player.global_position + Vector2.from_angle(angle) * randf_range(2200.0, 2800.0)
-	pos = clamp_to_arena(pos, 90.0)
-	if pos.distance_to(player.global_position) < 1500.0:
-		var away := pos - player.global_position
-		if away.length() < 1.0:
-			away = Vector2.from_angle(angle)
-		pos = clamp_to_arena(player.global_position + away.normalized() * 2300.0, 90.0)
-	enemy.global_position = pos
-	entities.add_child(enemy)
-
 func _maybe_drop(enemy: Node) -> void:
 	var boss := int(enemy.kind) == 3
 	if not boss and randf() > 0.34:
@@ -296,31 +254,6 @@ func _maybe_drop(enemy: Node) -> void:
 	pickup.kind = kind
 	pickup.global_position = enemy.global_position + Vector2(randf_range(-24, 24), randf_range(-24, 24))
 	entities.add_child(pickup)
-
-func _check_wave_clear() -> void:
-	if state != State.PLAYING or intermission:
-		return
-	if not get_tree().get_nodes_in_group("enemy").is_empty():
-		return
-	intermission = true
-	score += 50 * wave
-	_update_hud()
-	_advance_wave(run_id)
-
-func _advance_wave(token: int) -> void:
-	toast("Wave clear   +%d" % (50 * wave))
-	await get_tree().create_timer(0.9).timeout
-	if token != run_id or state != State.PLAYING:
-		intermission = false
-		return
-	wave += 1
-	if wave % 4 == 0:
-		toast("Boss wave %d" % wave)
-	else:
-		toast("Wave %d" % wave)
-	_spawn_wave()
-	intermission = false
-	_update_hud()
 
 func _on_died() -> void:
 	if state != State.PLAYING:
@@ -352,7 +285,7 @@ func _open_game_over() -> void:
 		high_score = score
 		_save_score()
 	over_score.text = "Score  %d" % score
-	over_wave.text = "Reached wave %d. %s" % [wave, _sandbox_loss_note()]
+	over_wave.text = "Open sea. %s" % _sandbox_loss_note()
 	over_best.text = "Best  %d" % high_score
 	over_new.visible = fresh
 	best_label.text = "Best  %d" % high_score
@@ -400,7 +333,11 @@ func _update_hud() -> void:
 	score_label.text = "Score  %d" % score
 	best_label.text = "Best  %d" % high_score
 	var left := get_tree().get_nodes_in_group("enemy").size()
-	wave_label.text = "Wave %d    ·    %d afloat" % [wave, left]
+	var hostile := 0
+	for ship in get_tree().get_nodes_in_group("enemy"):
+		if "disposition" in ship and int(ship.disposition) == Disposition.State.HOSTILE:
+			hostile += 1
+	wave_label.text = "%d hostile    ·    %d sails" % [hostile, left]
 	var hull_name := "Boat"
 	if player.hull:
 		hull_name = player.hull.display_name
@@ -483,7 +420,7 @@ func _build_ui() -> void:
 	best_label.position = Vector2(28, 56)
 	best_label.modulate = Color(0.8, 0.9, 1.0)
 	hud.add_child(best_label)
-	wave_label = _label("Wave 1", 28)
+	wave_label = _label("Open sea", 28)
 	wave_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	wave_label.offset_top = 16
 	wave_label.offset_left = -220
@@ -575,7 +512,7 @@ func _build_ui() -> void:
 	over_box.add_child(_label("Hull breached", 56))
 	over_score = _label("Score  0", 28)
 	over_box.add_child(over_score)
-	over_wave = _label("Reached wave 1", 22)
+	over_wave = _label("Open sea", 22)
 	over_box.add_child(over_wave)
 	over_best = _label("Best  0", 22)
 	over_box.add_child(over_best)

@@ -21,6 +21,7 @@ func _run() -> void:
 	var player = main.player
 	player.apply_hull(HullCatalog.hull("sloop"))
 	var enemy := _spawn(main, 0)
+	enemy.become_hostile(false)
 	check(enemy.hull != null and enemy.hull.max_speed < player.hull.max_speed, "chaser hull is slower than the sloop on paper")
 	check(enemy.hull.propulsion == "sail", "the chaser is a sailing hull")
 	await _beam_reach(main, player, enemy)
@@ -28,6 +29,7 @@ func _run() -> void:
 	enemy.queue_free()
 	await process_frame
 	var boss := _spawn(main, 3)
+	boss.become_hostile(false)
 	await _oars_upwind(main, boss)
 	if errors.is_empty():
 		print("ALL CHECKS PASSED")
