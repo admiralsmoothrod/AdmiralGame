@@ -4,12 +4,14 @@ extends RefCounted
 ## The shader uniforms are filled from this table so the two cannot drift.
 ## Directions are offsets from the wind, not a single diagonal.
 
-const REL := [0.0, 0.55, -0.48, 1.25, -1.55]
-const AMP := [7.2, 4.0, 2.2, 1.15, 0.55]
-const LEN := [150.0, 92.0, 58.0, 39.0, 28.0]
-const STEEP := [0.42, 0.38, 0.34, 0.28, 0.22]
-const PHASE := [0.4, 2.1, 4.3, 1.2, 5.5]
-const SPD := [0.85, 1.15, 1.45, 1.8, 2.15]
+## One long swell along the wind, a weaker train beside it, then small chop.
+## Steepness stays low so the surface is not a rubber sheet.
+const REL := [0.0, 0.26, -0.7, 1.2, 0.0]
+const AMP := [12.0, 5.5, 1.8, 0.7, 0.0]
+const LEN := [540.0, 270.0, 110.0, 58.0, 40.0]
+const STEEP := [0.15, 0.12, 0.08, 0.06, 0.0]
+const PHASE := [0.35, 1.9, 3.4, 0.8, 0.0]
+const SPD := [0.38, 0.62, 1.05, 1.45, 0.0]
 
 static var time := 0.0
 static var wind := Vector2.RIGHT
@@ -33,6 +35,14 @@ static func sample(x: float, z: float) -> Vector3:
 static func height(x: float, z: float) -> float:
 	return sample(x, z).y
 
+## Height of the surface that actually sits at this world point.
+## sample() is the height of the rest vertex that then slides sideways.
+static func height_at(x: float, z: float) -> float:
+	var moved := sample(x, z)
+	var rest_x := x - (moved.x - x)
+	var rest_z := z - (moved.z - z)
+	return sample(rest_x, rest_z).y
+
 static func _one(xz: Vector2, ang: float, amp: float, length: float, steep: float, phase: float, spd: float) -> Vector3:
 	var dir := Vector2(cos(ang), sin(ang))
 	var k := TAU / length
@@ -45,6 +55,7 @@ static func apply(mat: ShaderMaterial) -> void:
 		return
 	var base := wind.angle()
 	mat.set_shader_parameter("wave_time", time)
+	mat.set_shader_parameter("wind_dir", Vector2(wind.x, wind.y))
 	for i in 5:
 		var use := i < active_count()
 		mat.set_shader_parameter("amp%d" % i, AMP[i] if use else 0.0)

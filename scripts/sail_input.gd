@@ -23,6 +23,11 @@ const UI_ACTIONS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept", "ui
 const LETTERS := [KEY_W, KEY_A, KEY_S, KEY_D]
 
 static var held := {}
+## A non-echo release is not applied on the frame it arrives. Windows posts a
+## real KEYUP between letter repeats (ToUnicodeEx while translating WM_CHAR),
+## then the next echo. Dropping the latch on that KEYUP is the F3 blink.
+static var release_at := {}
+const RELEASE_GRACE := 4
 static var presses := 0
 static var releases := 0
 static var last_event := {
@@ -97,25 +102,46 @@ static func note_key(key: InputEventKey) -> void:
 		"location": int(key.location),
 	}
 	var codes := _codes(key)
-	# Echo means the key is still down. A pressed=false echo must not release.
+	# Echo is a repeat, not a new press or a release. Ignore it for state
+	# changes except to cancel a KEYUP that arrived just before the repeat.
 	if key.echo:
 		if key.pressed:
 			for code in codes:
 				held[code] = true
+				release_at.erase(code)
 		return
 	if key.pressed:
 		presses += 1
 		for code in codes:
 			held[code] = true
+			release_at.erase(code)
 		return
 	releases += 1
+	var frame := Engine.get_physics_frames()
 	for code in codes:
-		# A release that only fills one field must not drop a hold the engine
-		# still reports through another field.
-		if Input.is_key_pressed(code) or Input.is_physical_key_pressed(code) or Input.is_key_label_pressed(code):
+		if _engine_down(code):
 			held[code] = true
+			release_at.erase(code)
+		elif not release_at.has(code):
+			release_at[code] = frame
+
+static func settle() -> void:
+	var frame := Engine.get_physics_frames()
+	var drop: Array[int] = []
+	for code in release_at.keys():
+		var seen := int(release_at[code])
+		if frame - seen < RELEASE_GRACE:
+			continue
+		if _engine_down(int(code)):
+			held[int(code)] = true
 		else:
-			held.erase(code)
+			held.erase(int(code))
+		drop.append(int(code))
+	for code in drop:
+		release_at.erase(code)
+
+static func _engine_down(code: int) -> bool:
+	return Input.is_key_pressed(code) or Input.is_physical_key_pressed(code) or Input.is_key_label_pressed(code)
 
 static func is_gameplay_key(key: InputEventKey) -> bool:
 	for code in _codes(key):
@@ -127,11 +153,12 @@ static func down(action: String) -> bool:
 	return Input.is_action_pressed(action) or _held_action(action)
 
 static func axis(negative_action: String, positive_action: String) -> float:
-	var from_actions := Input.get_axis(negative_action, positive_action)
 	var from_hold := (1.0 if _held_action(positive_action) else 0.0) - (1.0 if _held_action(negative_action) else 0.0)
-	if absf(from_hold) > absf(from_actions):
+	# The latch is the hold. The engine action flickers on the same KEYUP
+	# that Windows inserts between repeats, so it must not pull a hold down.
+	if absf(from_hold) > 0.001:
 		return clampf(from_hold, -1.0, 1.0)
-	return from_actions
+	return Input.get_axis(negative_action, positive_action)
 
 static func _held_action(action: String) -> bool:
 	for key in ACTIONS[action]:
@@ -164,6 +191,7 @@ static func _unicode_key(unicode: int) -> int:
 
 static func release_latches() -> void:
 	held.clear()
+	release_at.clear()
 
 ## Keep a letter that Godot is not tracking. input.cpp only inserts a key
 ## into is_key_pressed / is_physical_key_pressed / is_key_label_pressed when
@@ -228,14 +256,15 @@ static func debug_text() -> String:
 			"y" if fields["physical"] else "n",
 			"y" if fields["label"] else "n",
 		])
-	lines.append("key      code  phys  label  latch")
+	lines.append("key      held  code  phys  label")
 	for key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE]:
-		lines.append("%-8s  %d     %d     %d      %d" % [
+		var steady := held.has(int(key))
+		lines.append("%-8s  %d     %d     %d     %d" % [
 			OS.get_keycode_string(key),
-			1 if Input.is_key_pressed(key) else 0,
-			1 if Input.is_physical_key_pressed(key) else 0,
-			1 if Input.is_key_label_pressed(key) else 0,
-			1 if held.has(int(key)) else 0,
+			1 if steady else 0,
+			1 if steady or Input.is_key_pressed(key) else 0,
+			1 if steady or Input.is_physical_key_pressed(key) else 0,
+			1 if steady or Input.is_key_label_pressed(key) else 0,
 		])
 	return "\n".join(lines)
 
@@ -248,3 +277,4 @@ static func reset_counts() -> void:
 	presses = 0
 	releases = 0
 	held.clear()
+	release_at.clear()
