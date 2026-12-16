@@ -156,6 +156,8 @@ func _touch_enemies() -> void:
 			continue
 		if ship.has_method("knock_back"):
 			ship.knock_back(global_position)
+		if ship.has_method("notice_contact"):
+			ship.notice_contact()
 		if hull and hull.propulsion == "oar" and ship.has_method("take_damage") and not boarded.has(ship):
 			boarded[ship] = true
 			ship.take_damage(2)

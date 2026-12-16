@@ -15,6 +15,20 @@ var speed: float = 120.0
 var hull: ShipHull
 var sail_amount: float = 0.85
 var tack: float = 1.0
+var disposition: Disposition.State = Disposition.State.CALM
+var faction := "coast"
+var territorial := false
+var supplies := 0.8
+var waypoint := Vector2.ZERO
+var route: Array[Vector2] = []
+var route_i := 0
+var biz := 0
+var anchor := Vector2.ZERO
+var home := Vector2.ZERO
+var wary_held := 0.0
+var lose_held := 0.0
+var calm_held := 0.0
+var raid_wait := 0.0
 var health: int = 3
 var max_health: int = 3
 var contact_damage: int = 1
@@ -48,6 +62,9 @@ func _ready() -> void:
 	else:
 		art.configure_enemy(kind)
 	sprite.visible = false
+	home = global_position
+	anchor = home
+	_pick_business()
 	_update_bar()
 
 func is_in_grace() -> bool:
@@ -108,6 +125,14 @@ func _apply_kind() -> void:
 	hull = load("res://data/hulls/%s.tres" % hull_file) as ShipHull
 	speed = hull.max_speed if hull else 120.0
 	sail_amount = 0.85 if hull == null or hull.propulsion == "sail" else 0.7
+	territorial = kind == Kind.BOSS
+	faction = "flag" if territorial else "coast"
+	if territorial:
+		supplies = 1.0
+	elif randf() < 0.3:
+		supplies = randf_range(0.05, Disposition.NEEDY)
+	else:
+		supplies = randf_range(0.4, 1.0)
 	health = max_health
 	sprite.scale = Vector2.ONE * visual
 	sprite.modulate = base_modulate
@@ -134,12 +159,14 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = Color(base_modulate.r, base_modulate.g, base_modulate.b, 0.45)
 	elif sprite.modulate.a < 0.95 and stun <= 0.0:
 		sprite.modulate = base_modulate
+	update_disposition(delta)
 	if stun > 0.0:
 		move_and_slide()
 		var game_stun := get_tree().get_first_node_in_group("game")
 		if game_stun and game_stun.has_method("clamp_to_arena"):
 			global_position = game_stun.clamp_to_arena(global_position, 20.0)
 		return
+	_advance_business()
 	var to_player: Vector2 = player.global_position - global_position
 	var dist := to_player.length()
 	var desired := _desired_heading(to_player, dist)
@@ -175,7 +202,8 @@ func _physics_process(delta: float) -> void:
 		global_position = game.clamp_to_arena(global_position, 20.0)
 	var bearing := absf(wrapf(to_player.angle() - forward.angle(), -PI, PI))
 	var arc := 0.9 if kind == Kind.BOSS else 0.75
-	if fire_cooldown <= 0.0 and (kind == Kind.GUNNER or kind == Kind.BOSS) and dist < 740.0 and bearing < arc:
+	var fighting := disposition == Disposition.State.HOSTILE
+	if fighting and fire_cooldown <= 0.0 and (kind == Kind.GUNNER or kind == Kind.BOSS) and dist < 740.0 and bearing < arc:
 		_shoot(forward)
 
 func _silhouette() -> String:
@@ -206,9 +234,23 @@ func _wind_strength() -> float:
 		return float(game.wind_strength)
 	return 0.9
 
+func aim_direction() -> Vector2:
+	var to_player := Vector2.UP
+	var dist := 1.0
+	if player and is_instance_valid(player):
+		to_player = player.global_position - global_position
+		dist = maxf(to_player.length(), 1.0)
+	return _desired_heading(to_player, dist)
+
 func _desired_heading(to_player: Vector2, dist: float) -> Vector2:
 	var aim := to_player / dist if dist > 1.0 else Vector2.UP
-	if kind == Kind.GUNNER:
+	if disposition == Disposition.State.FLEEING:
+		aim = -aim
+	elif disposition == Disposition.State.WARY:
+		aim = (-aim).rotated(0.7 * tack)
+	elif disposition != Disposition.State.HOSTILE:
+		aim = waypoint - global_position
+	elif kind == Kind.GUNNER:
 		if dist < 250.0:
 			aim = -aim
 		elif dist < 480.0:
@@ -239,7 +281,15 @@ func _keep_tack(desired: Vector2, wind_to: Vector2) -> void:
 
 func _sheet(dist: float) -> float:
 	var want := 1.0
-	if kind == Kind.GUNNER and dist < 280.0:
+	if disposition == Disposition.State.FLEEING:
+		want = 1.0
+	elif disposition == Disposition.State.WARY:
+		want = 0.8
+	elif disposition != Disposition.State.HOSTILE and biz == 2:
+		want = 0.35
+	elif disposition != Disposition.State.HOSTILE:
+		want = 0.8
+	elif kind == Kind.GUNNER and dist < 280.0:
 		want = 0.4
 	elif kind == Kind.GUNNER and dist < 460.0:
 		want = 0.72
@@ -284,13 +334,23 @@ func _spawn_shot(dir: Vector2) -> void:
 func take_damage(amount: int) -> void:
 	if dead:
 		return
+	var before := disposition
 	health -= amount
 	_update_bar()
 	_flash()
 	var game := get_tree().get_first_node_in_group("game")
 	if health <= 0:
+		if before != Disposition.State.HOSTILE:
+			_alert_allies()
 		die()
-	elif game and game.has_method("play_sfx"):
+		return
+	if _health_ratio() <= Disposition.FLEE_HEALTH:
+		_begin_flee()
+		if before == Disposition.State.CALM or before == Disposition.State.WARY:
+			_alert_allies()
+	else:
+		provoke()
+	if game and game.has_method("play_sfx"):
 		game.play_sfx("enemy_hit")
 		if muzzle_flash_scene:
 			var spark := muzzle_flash_scene.instantiate()
@@ -322,6 +382,8 @@ func _draw() -> void:
 	var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
 	draw_rect(Rect2(-bar_width * 0.5 - 1.0, bar_y, bar_width + 2.0, 7.0), Color(0, 0, 0, 0.7))
 	draw_rect(Rect2(-bar_width * 0.5, bar_y + 1.5, bar_width * ratio, 4.0), Color(1.0 - ratio * 0.55, 0.32 + ratio * 0.6, 0.2))
+	var mark := _mark_color()
+	draw_circle(Vector2(0, bar_y - 14.0), 4.5, mark)
 
 func die() -> void:
 	if dead:
@@ -372,6 +434,246 @@ func wake_beam() -> float:
 	if art:
 		return float(art.beam) * 0.4
 	return 14.0
+
+func update_disposition(delta: float) -> void:
+	if dead:
+		return
+	if player == null or not is_instance_valid(player):
+		player = get_tree().get_first_node_in_group("player")
+		if player == null:
+			return
+	if _incoming_fire() and _health_ratio() > Disposition.FLEE_HEALTH:
+		provoke()
+	var dist := global_position.distance_to(player.global_position)
+	var threat := _is_threat(dist)
+	if Disposition.should_flee(_health_ratio(), disposition == Disposition.State.HOSTILE, _player_power(), _ship_power(), threat):
+		_begin_flee()
+	match disposition:
+		Disposition.State.CALM:
+			wary_held = 0.0
+			if threat:
+				disposition = Disposition.State.WARY
+				calm_held = 0.0
+			else:
+				_maybe_raid(delta)
+		Disposition.State.WARY:
+			if threat:
+				calm_held = 0.0
+				wary_held += delta
+				var need := Disposition.WARY_TIME
+				if territorial:
+					need *= Disposition.TERRITORY_WARY_SCALE
+				if wary_held >= need:
+					become_hostile(true)
+			else:
+				wary_held = 0.0
+				calm_held += delta
+				if calm_held >= Disposition.WARY_DECAY:
+					disposition = Disposition.State.CALM
+					calm_held = 0.0
+		Disposition.State.HOSTILE:
+			if dist > Disposition.LOSE_RANGE:
+				lose_held += delta
+				if lose_held >= Disposition.LOSE_TIME:
+					_begin_flee()
+			else:
+				lose_held = 0.0
+		Disposition.State.FLEEING:
+			var outmatched := Disposition.should_flee(_health_ratio(), true, _player_power(), _ship_power(), true)
+			if threat and _health_ratio() > Disposition.FLEE_HEALTH and not outmatched:
+				disposition = Disposition.State.WARY
+				wary_held = 0.0
+				calm_held = 0.0
+			elif not threat:
+				calm_held += delta
+				if calm_held >= Disposition.CALM_TIME:
+					disposition = Disposition.State.CALM
+					calm_held = 0.0
+					lose_held = 0.0
+			else:
+				calm_held = 0.0
+	queue_redraw()
+
+func provoke() -> void:
+	var fresh := disposition != Disposition.State.HOSTILE
+	become_hostile(fresh)
+	if fresh:
+		_alert_allies()
+
+func become_hostile(announce: bool = true) -> void:
+	if disposition == Disposition.State.HOSTILE:
+		return
+	disposition = Disposition.State.HOSTILE
+	wary_held = 0.0
+	lose_held = 0.0
+	calm_held = 0.0
+	if announce:
+		_announce("turns on you")
+	queue_redraw()
+
+func join_fight() -> void:
+	if _health_ratio() <= Disposition.FLEE_HEALTH:
+		_begin_flee()
+		return
+	become_hostile(false)
+
+func notice_contact() -> void:
+	if _health_ratio() <= Disposition.FLEE_HEALTH:
+		_begin_flee()
+	else:
+		provoke()
+
+func try_raid(roll: float) -> bool:
+	if disposition != Disposition.State.CALM:
+		return false
+	if not Disposition.raid_succeeds(supplies, _player_easy(), roll):
+		return false
+	become_hostile(false)
+	_announce("comes raiding")
+	return true
+
+func _begin_flee() -> void:
+	if disposition == Disposition.State.FLEEING:
+		return
+	disposition = Disposition.State.FLEEING
+	wary_held = 0.0
+	lose_held = 0.0
+	queue_redraw()
+
+func _maybe_raid(delta: float) -> void:
+	raid_wait += delta
+	if raid_wait < Disposition.RAID_INTERVAL:
+		return
+	raid_wait = 0.0
+	try_raid(randf())
+
+func _is_threat(dist: float) -> bool:
+	if territorial and dist <= Disposition.TERRITORY_RADIUS:
+		return true
+	return dist <= _threat_radius()
+
+func _threat_radius() -> float:
+	var guns := false
+	if player and is_instance_valid(player):
+		var forward := -player.global_transform.y
+		guns = Disposition.guns_aimed(forward, global_position - player.global_position)
+	return Disposition.threat_radius(_player_power(), _ship_power(), guns)
+
+func _player_power() -> float:
+	return Disposition.power(_player_class(), _player_health_ratio())
+
+func _ship_power() -> float:
+	var ship_class := hull.hull_class if hull else 1
+	return Disposition.power(ship_class, _health_ratio())
+
+func _player_easy() -> bool:
+	return Disposition.easy_target(_player_class(), hull.hull_class if hull else 1, _player_health_ratio(), _player_crew(), _ship_crew())
+
+func _player_class() -> int:
+	if player and is_instance_valid(player) and "hull" in player and player.hull:
+		return int(player.hull.hull_class)
+	return 1
+
+func _player_health_ratio() -> float:
+	if player == null or not is_instance_valid(player):
+		return 1.0
+	return float(player.health) / float(maxi(1, int(player.max_health)))
+
+func _player_crew() -> int:
+	if player and is_instance_valid(player) and "hull" in player and player.hull:
+		return int(player.hull.crew_slots)
+	return 4
+
+func _ship_crew() -> int:
+	return hull.crew_slots if hull else 4
+
+func _health_ratio() -> float:
+	return float(health) / float(maxi(1, max_health))
+
+func _incoming_fire() -> bool:
+	var node := get_tree().get_first_node_in_group("entities")
+	if node == null:
+		return false
+	for child in node.get_children():
+		if not ("from_player" in child) or not bool(child.from_player):
+			continue
+		if not child is Node2D:
+			continue
+		if global_position.distance_to(child.global_position) <= Disposition.SHOT_NOTICE:
+			return true
+	return false
+
+func _alert_allies() -> void:
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node == self or not node.has_method("join_fight"):
+			continue
+		if str(node.faction) != faction:
+			continue
+		var ally := node as Node2D
+		var gap := global_position.distance_to(ally.global_position)
+		if gap > Disposition.ALERT_RANGE:
+			continue
+		if gap <= Disposition.ALERT_CORE or randf() < (1.0 - gap / Disposition.ALERT_RANGE):
+			node.join_fight()
+
+func _announce(line: String) -> void:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and game.has_method("toast"):
+		var who := hull.display_name if hull else "Sail"
+		game.toast("%s %s" % [who, line])
+
+func _pick_business() -> void:
+	if kind == Kind.GUNNER:
+		biz = 1
+	elif kind == Kind.TANK:
+		biz = 2
+	else:
+		biz = 0
+	if biz == 1:
+		route = [_point_in_sea(520.0), _point_in_sea(520.0), _point_in_sea(520.0)]
+		route_i = 0
+		waypoint = route[0]
+	else:
+		_next_waypoint()
+
+func _advance_business() -> void:
+	if disposition != Disposition.State.CALM:
+		return
+	if global_position.distance_to(waypoint) > 110.0:
+		return
+	if biz == 1 and route.size() > 0:
+		route_i = (route_i + 1) % route.size()
+		waypoint = route[route_i]
+	else:
+		_next_waypoint()
+
+func _next_waypoint() -> void:
+	if biz == 2:
+		waypoint = anchor + Vector2.from_angle(randf() * TAU) * randf_range(40.0, 180.0)
+	elif territorial:
+		waypoint = home + Vector2.from_angle(randf() * TAU) * randf_range(80.0, 280.0)
+	else:
+		waypoint = _point_in_sea(0.0)
+
+func _point_in_sea(spread: float) -> Vector2:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and game.has_method("arena_rect"):
+		var box: Rect2 = game.arena_rect()
+		if spread > 1.0:
+			return home + Vector2(randf_range(-spread, spread), randf_range(-spread, spread))
+		return Vector2(randf_range(box.position.x, box.end.x), randf_range(box.position.y, box.end.y))
+	return global_position + Vector2(400.0, 0.0)
+
+func _mark_color() -> Color:
+	match disposition:
+		Disposition.State.WARY:
+			return Color(0.95, 0.8, 0.22, 0.95)
+		Disposition.State.HOSTILE:
+			return Color(0.92, 0.24, 0.18, 1.0)
+		Disposition.State.FLEEING:
+			return Color(0.62, 0.84, 1.0, 0.95)
+		_:
+			return Color(0.78, 0.84, 0.88, 0.4)
 
 func _entities() -> Node:
 	var node := get_tree().get_first_node_in_group("entities")
