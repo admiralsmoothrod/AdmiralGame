@@ -44,7 +44,7 @@ Normal is the mode that "has to hurt a bit." Fitted gear goes down with the ship
 
 Easy means only the hold. Crew were not named separately; they stay, because the loss is cargo and nothing else.
 
-Where "respawn" puts you on Story mode is still open. See open questions.
+On Story mode you respawn at the nearest port that is largely compatible with the ship you are sailing, and only among ports you have already visited. Largely compatible means the port's danger ring is the same class as the hull, or one class lower. A visited port in a higher ring does not qualify. If none of the visited ports qualify, you respawn at the home port. Home is always visited.
 
 ## Gear and class
 
@@ -82,7 +82,7 @@ These five are the set. A new admiral picks one. The others can be bought or unl
 | Harpooner | Snags a target, then slows and drags it. | Controls a bigger ship long enough to punish it. |
 | Fast sloop | Weak guns, large hold. | The trader. Avoids fights, reaches a rich port, hauls the loot home. |
 
-Several save slots exist so those playstyles can be separate careers, not one admiral forced to be all of them. Recommend four slots. The count is tunable.
+"Several slots" in the owner's answer is read as several **save** slots: separate careers, so one admiral is not forced to be every playstyle. Recommend four. The count is tunable. Whether those words also meant gear or mount slots on a hull is still open. See open questions.
 
 ## Sailing
 
@@ -99,14 +99,21 @@ Aiming a bow gun still means aiming the hull. On a sailing ship that is a real m
 
 These are still proposals. The owner has not signed off on the details. They are here so the roadmap has somewhere to go.
 
-Crew are not a buff icon. Each person is doing a job: a weapon, the sails, or repairs. The admiral is one of the berths. A mount with nobody on it does not fire. Losses in a fight would be immediate, and ports are where you hire, heal, and pick up narrow traits. That system waits until the hulls and the first port exist. It should show up as an optional layer, not the first screen.
+Crew are not a buff icon. Each person is doing a job: a weapon, the sails, or repairs. The admiral is one of the berths. A mount with nobody on it does not fire. Ports are where you hire, heal, and pick up narrow traits. That system waits until the hulls and the first port exist. It should show up as an optional layer, not the first screen.
+
+What a loss means in a fight is a toggle, chosen with the admiral and tunable later.
+
+- **Knocked out.** A downed crew member is out for the rest of the fight. After you disengage, and a further short wait with no enemy on you, they come to. Recommend about a minute clear of combat. The wait is tunable.
+- **Dead until replaced.** They stay dead until you hire someone in port.
+
+Story and Easy default to knocked out. Normal and Permadeath default to dead until replaced. The player can switch the toggle on any mode.
 
 Boarding and capture are a later way to take a damaged hull. They are not required before the first port, and they are not required to modify a starter.
 
 - Cargo and most salvage stay in the hold until you dock. Ammo and repair supplies do not: they drop from fights and can be used immediately. Rapid-fire and spread-shot style power-ups do not belong in the game.
 - Danger rises in rings out from home water. Same-class prey is the safer grind. Bigger ships and the ports that sell above-class gear are farther out.
 - Shallows and reefs are proposed as the small ship's edge: a large hull cannot follow through them.
-- The map is procedural. Whether each save slot keeps its own seed, so ports stay put, is still open.
+- The map is procedural. Each save slot has its own seed, so each career has its own sea. Ports you found in that slot stay where they were. Another slot is a different ocean.
 - Near home: ballistae and light guns. Farther out: cannon, then heavy guns. Proposed, not scheduled ahead of the first port.
 - Ports are not identical. Each would have a specialty, its own prices, and contracts or bounties.
 
@@ -170,6 +177,9 @@ Combat code should ask the sailed ship "what is on the bow mount, is it crewed, 
 ## Decisions already made
 
 - Four sinking modes: Story (respawn, lose nothing), Easy (hold only), Normal (ship, fitted gear, and hold; gold and unlocks stay, with fitted-gear loss as a toggle that defaults on), Permadeath (full restart, nothing carries).
+- Story respawn is the nearest already-visited port whose danger ring matches the ship's class or is one class lower. If none qualify, the home port.
+- Each save slot has its own procedural map and seed.
+- Crew loss is a toggle. Knocked out (recover after you disengage, plus a short clear wait) is the default on Story and Easy. Dead until you hire a replacement is the default on Normal and Permadeath. Both the toggle and the wait are tunable.
 - Over-class gear is per item: hard lock or penalty fit. Recommended split: one class up can penalty-fit, two or more is locked. Tunable.
 - One shared class ladder, with specialization available but not required up front. Tunable.
 - The five starter hulls above are the set, and they can be refit without boarding first.
@@ -182,11 +192,9 @@ Combat code should ask the sailed ship "what is on the bow mount, is it crewed, 
 
 ## Open questions
 
-Resolved questions are not repeated here.
+The three questions that were here are decided: Story respawn, one map seed per save slot, and crew loss as a mode-default toggle.
 
-1. On Story mode, where do you respawn: the last port, or a point near the wreck?
-2. Does each save slot keep its own map seed, so the ports you found stay where they were?
-3. When crew jobs exist, do losses last until you hire or heal in port?
+1. "Several slots" was read as several admiral save slots. Did that also mean gear or mount slots on a ship?
 
 ## Roadmap
 
