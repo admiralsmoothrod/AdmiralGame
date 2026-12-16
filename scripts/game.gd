@@ -9,7 +9,6 @@ const SAVE_PATH := "user://admiral_highscore.cfg"
 const EXPLOSION := preload("res://effects/explosion.tscn")
 const SPLASH := preload("res://effects/water_impact.tscn")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
-const SEA_SHADER := preload("res://shaders/sea.gdshader")
 const SailInput := preload("res://scripts/sail_input.gd")
 
 var state: State = State.TITLE
@@ -96,10 +95,10 @@ func _input(event: InputEvent) -> void:
 			if input_debug:
 				input_debug.visible = input_debug_on
 		if _admiralty_open():
-			# The menu uses arrows and Enter. Sailing keys must not stay
-			# latched, or the boat sails itself the moment the menu closes.
-			if SailInput.is_gameplay_key(key):
-				SailInput.release_latches()
+			# note_key already ran. Do not clear the latch here. Godot never
+			# stores a unicode-only letter in is_key_pressed, so wiping the
+			# latch drops W/A/S/D and leaves the arrow keys, which always
+			# carry a keycode.
 			_admiralty_input(event)
 			get_viewport().set_input_as_handled()
 			return
@@ -117,11 +116,13 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_suppress_ime()
 	if state == State.PLAYING:
+		if get_tree().paused:
+			get_tree().paused = false
+		if _admiralty_open():
+			_shut_admiralty()
 		get_viewport().gui_release_focus()
 	if input_debug_on and input_debug_label:
-		var focus := get_viewport().gui_get_focus_owner()
-		var focus_name := str(focus.get_path()) if focus else "(none)"
-		input_debug_label.text = "focus: %s\n%s" % [focus_name, SailInput.debug_text()]
+		input_debug_label.text = _input_debug_text()
 	if Input.is_action_just_pressed("pause"):
 		if state == State.PLAYING:
 			_set_paused(true)
@@ -169,9 +170,10 @@ func start_game() -> void:
 	score = 0
 	state = State.PLAYING
 	get_tree().paused = false
-	# Leaving the Admiralty must not leave a focused button or a stuck key.
+	# Rebind, then keep any letter Godot itself is not tracking.
 	SailInput.install()
-	SailInput.release_latches()
+	SailInput.sync_held()
+	_shut_admiralty()
 	get_viewport().gui_release_focus()
 	if music:
 		music.stream_paused = false
@@ -180,8 +182,6 @@ func start_game() -> void:
 	title_layer.visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
-	if admiralty:
-		admiralty.visible = false
 	hud.visible = true
 	_update_hud()
 	toast("Open water")
@@ -323,8 +323,7 @@ func _open_game_over() -> void:
 
 func _show_title() -> void:
 	state = State.TITLE
-	if admiralty:
-		admiralty.visible = false
+	_shut_admiralty()
 	title_layer.visible = true
 	pause_layer.visible = false
 	game_over_layer.visible = false
@@ -399,26 +398,16 @@ func _load_audio() -> void:
 	add_child(music)
 
 func _build_sea() -> void:
-	var sea := ColorRect.new()
-	sea.name = "Sea"
-	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sea.position = ARENA.position - Vector2(600, 420)
-	sea.size = ARENA.size + Vector2(1200, 840)
-	sea.z_index = -20
-	sea.process_mode = Node.PROCESS_MODE_ALWAYS
-	var mat := ShaderMaterial.new()
-	mat.shader = SEA_SHADER
-	sea.material = mat
-	sea_mat = mat
-	$World.add_child(sea)
-	$World.move_child(sea, 0)
+	# The old flat sea is gone. sea.gdshader stays so the look check can
+	# still see its depth, swell, and foam words. The picture is the 3D ocean.
 	var ribbon := preload("res://scripts/wake_ribbon.gd").new()
 	ribbon.name = "WakeRibbon"
 	$World.add_child(ribbon)
-	$World.move_child(ribbon, 1)
 	var sky := preload("res://scripts/sky_layer.gd").new()
 	sky.name = "Sky"
-	$World.add_child(sky)
+	add_child(sky)
+	var view := preload("res://scripts/view3d.gd").new()
+	add_child(view)
 
 func _build_grade() -> void:
 	var layer := CanvasLayer.new()
@@ -446,6 +435,7 @@ func _build_border() -> void:
 	var c := ARENA.position + ARENA.size
 	var d := ARENA.position + Vector2(0, ARENA.size.y)
 	line.points = PackedVector2Array([a, b, c, d])
+	line.visible = false
 	$World.add_child(line)
 
 func _build_ui() -> void:
@@ -674,6 +664,36 @@ func _step_wind(delta: float) -> void:
 func _admiralty_open() -> bool:
 	return admiralty != null and admiralty.visible
 
+func _shut_admiralty() -> void:
+	if admiralty and admiralty.has_method("set_blocking"):
+		admiralty.set_blocking(false)
+	get_viewport().gui_release_focus()
+
+func _input_debug_text() -> String:
+	var focus := get_viewport().gui_get_focus_owner()
+	var focus_name := str(focus.get_path()) if focus else "(none)"
+	var trim := 0.0
+	var rudder := 0.0
+	var sail := 0.0
+	var speed := 0.0
+	if player:
+		trim = float(player.get("last_trim"))
+		rudder = float(player.get("last_rudder"))
+		sail = float(player.sail_amount)
+		speed = player.velocity.length()
+	var menu := "open" if _admiralty_open() else "closed"
+	return "focus: %s\nresolved  trim %.2f  steer %.2f  sail %.0f%%  speed %.1f\npaused %s   menu %s   state %s\n%s" % [
+		focus_name,
+		trim,
+		rudder,
+		sail * 100.0,
+		speed,
+		str(get_tree().paused),
+		menu,
+		State.keys()[state],
+		SailInput.debug_text(),
+	]
+
 func _admiralty_input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion:
 		_admiralty_joy_nav(event)
@@ -724,7 +744,11 @@ func _open_admiralty() -> void:
 	title_layer.visible = false
 	game_over_layer.visible = false
 	pause_layer.visible = false
-	admiralty.visible = true
+	if admiralty.has_method("set_blocking"):
+		admiralty.set_blocking(true)
+	else:
+		admiralty.visible = true
+	SailInput.release_latches()
 	admiralty.show_slots()
 
 func _build_admiralty() -> void:
@@ -750,8 +774,7 @@ func _continue_slot(index: int) -> void:
 	crew_loss = str(data["crew_loss"])
 	toggles_chosen = true
 	seed(slot_seed)
-	if admiralty:
-		admiralty.visible = false
+	_shut_admiralty()
 	start_game()
 
 func _commit_new_admiral(index: int, mode: String, picked_hull: String, lose_gear: bool, crew: String) -> void:
@@ -765,8 +788,7 @@ func _commit_new_admiral(index: int, mode: String, picked_hull: String, lose_gea
 	if slot_seed == 0:
 		slot_seed = 1
 	seed(slot_seed)
-	if admiralty:
-		admiralty.visible = false
+	_shut_admiralty()
 	start_game()
 
 func default_lose_fitted_gear(mode: String) -> bool:

@@ -377,7 +377,7 @@ func _update_bar() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if dead:
+	if dead or get_tree().get_first_node_in_group("view3d"):
 		return
 	var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
 	draw_rect(Rect2(-bar_width * 0.5 - 1.0, bar_y, bar_width + 2.0, 7.0), Color(0, 0, 0, 0.7))

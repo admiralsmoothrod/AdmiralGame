@@ -70,6 +70,16 @@ func _ensure_pad_back() -> void:
 	pad.button_index = JOY_BUTTON_B
 	InputMap.action_add_event("ui_cancel", pad)
 
+var dim: ColorRect
+
+func set_blocking(on: bool) -> void:
+	visible = on
+	process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED
+	if dim:
+		dim.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	if not on:
+		_focus_target = null
+
 func _process(_delta: float) -> void:
 	if _focus_target == null:
 		return
@@ -197,7 +207,7 @@ func _game() -> Node:
 	return get_parent()
 
 func _build_chrome() -> void:
-	var dim := ColorRect.new()
+	dim = ColorRect.new()
 	dim.name = "Dim"
 	dim.color = Color(0.01, 0.03, 0.06, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

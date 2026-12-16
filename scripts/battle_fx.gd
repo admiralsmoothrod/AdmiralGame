@@ -32,6 +32,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if get_tree().get_first_node_in_group("view3d"):
+		return
 	var t := clampf(age / life, 0.0, 1.0)
 	if kind == "splash":
 		var radius := lerpf(4.0, 28.0, t)

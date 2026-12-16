@@ -165,6 +165,15 @@ static func _unicode_key(unicode: int) -> int:
 static func release_latches() -> void:
 	held.clear()
 
+## Keep a letter that Godot is not tracking. input.cpp only inserts a key
+## into is_key_pressed / is_physical_key_pressed / is_key_label_pressed when
+## that field is non-zero, so a unicode-only event lives entirely in `held`.
+static func sync_held() -> void:
+	for action in ACTIONS:
+		for key in ACTIONS[action]:
+			if Input.is_key_pressed(key) or Input.is_physical_key_pressed(key) or Input.is_key_label_pressed(key):
+				held[int(key)] = true
+
 static func _is_gameplay_code(code: int) -> bool:
 	for action in ACTIONS:
 		for key in ACTIONS[action]:

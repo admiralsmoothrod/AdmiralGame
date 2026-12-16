@@ -9,6 +9,7 @@ var trails: Dictionary = {}
 
 func _ready() -> void:
 	z_index = -4
+	add_to_group("wake")
 
 func _physics_process(delta: float) -> void:
 	for body in get_tree().get_nodes_in_group("player"):
@@ -56,6 +57,8 @@ func _sample(body: Node) -> void:
 	trails[id] = points
 
 func _draw() -> void:
+	if get_tree().get_first_node_in_group("view3d"):
+		return
 	for body in get_tree().get_nodes_in_group("player"):
 		_bow_wave(body)
 	for body in get_tree().get_nodes_in_group("enemy"):
