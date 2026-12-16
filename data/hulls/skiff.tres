@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_port"]
+script = ExtResource("2_mount")
+mount_id = "port"
+arc_name = "port"
+local_position = Vector2(-22, 4)
+facing = 3.141593
+half_arc = 0.55
+size = 1
+
+[sub_resource type="Resource" id="Mount_starboard"]
+script = ExtResource("2_mount")
+mount_id = "starboard"
+arc_name = "starboard"
+local_position = Vector2(22, 4)
+facing = 0.0
+half_arc = 0.55
+size = 1
+
+[sub_resource type="Resource" id="Weapon_port"]
+script = ExtResource("3_weapon")
+weapon_id = "port_ballista"
+display_name = "Port ballista"
+kind = "ballista"
+reload = 1.15
+damage = 1
+shot_speed = 300.0
+
+[sub_resource type="Resource" id="Weapon_starboard"]
+script = ExtResource("3_weapon")
+weapon_id = "starboard_ballista"
+display_name = "Starboard ballista"
+kind = "ballista"
+reload = 1.15
+damage = 1
+shot_speed = 300.0
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "skiff"
+display_name = "Ballista skiff"
+hull_class = 1
+hold_size = 6
+crew_slots = 4
+propulsion = "sail"
+max_speed = 128.0
+turn_factor = 2.45
+mass = 0.75
+length = 70.0
+beam = 36.0
+hull_color = Color(0.36, 0.24, 0.16, 1)
+starting_ammo = 24
+mounts = Array[ShipMount]([SubResource("Mount_port"), SubResource("Mount_starboard")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_port"), SubResource("Weapon_starboard")])

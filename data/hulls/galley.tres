@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_ram"]
+script = ExtResource("2_mount")
+mount_id = "ram"
+arc_name = "bow"
+local_position = Vector2(0, -52)
+facing = -1.570796
+half_arc = 0.5
+size = 1
+
+[sub_resource type="Resource" id="Weapon_ram"]
+script = ExtResource("3_weapon")
+weapon_id = "bronze_ram"
+display_name = "Bronze ram"
+kind = "ram"
+reload = 4.0
+damage = 3
+shot_speed = 0.0
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "galley"
+display_name = "Oared galley"
+hull_class = 1
+hold_size = 6
+crew_slots = 5
+propulsion = "oar"
+max_speed = 118.0
+turn_factor = 2.6
+mass = 1.15
+length = 110.0
+beam = 24.0
+hull_color = Color(0.32, 0.22, 0.14, 1)
+starting_ammo = 0
+mounts = Array[ShipMount]([SubResource("Mount_ram")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_ram")])

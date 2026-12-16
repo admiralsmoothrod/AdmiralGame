@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="ShipHull" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ship_hull.gd" id="1_hull"]
+[ext_resource type="Script" path="res://scripts/ship_mount.gd" id="2_mount"]
+[ext_resource type="Script" path="res://scripts/ship_weapon.gd" id="3_weapon"]
+
+[sub_resource type="Resource" id="Mount_bow"]
+script = ExtResource("2_mount")
+mount_id = "bow"
+arc_name = "bow"
+local_position = Vector2(0, -46)
+facing = -1.570796
+half_arc = 0.4
+size = 1
+
+[sub_resource type="Resource" id="Weapon_harpoon"]
+script = ExtResource("3_weapon")
+weapon_id = "harpoon"
+display_name = "Harpoon"
+kind = "harpoon"
+reload = 1.6
+damage = 1
+shot_speed = 280.0
+snare_time = 3.5
+
+[resource]
+script = ExtResource("1_hull")
+hull_id = "harpooner"
+display_name = "Harpooner"
+hull_class = 1
+hold_size = 7
+crew_slots = 4
+propulsion = "sail"
+max_speed = 122.0
+turn_factor = 1.85
+mass = 1.05
+length = 92.0
+beam = 30.0
+hull_color = Color(0.28, 0.24, 0.2, 1)
+starting_ammo = 16
+mounts = Array[ShipMount]([SubResource("Mount_bow")])
+weapons = Array[ShipWeapon]([SubResource("Weapon_harpoon")])

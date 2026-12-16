@@ -33,6 +33,11 @@ var rapid_time: float = 0.0
 var spread_time: float = 0.0
 var shot_token: int = 0
 var fire_cooldown: float = 0.0
+var hull: ShipHull
+var sail_amount: float = 0.6
+var ammo: int = 24
+var mount_cooldown: Array[float] = []
+var boarded: Dictionary = {}
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var muzzle: Marker2D = $Muzzle
@@ -63,23 +68,74 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	can_fire = fire_cooldown <= 0.0
 
-	# Actions carry each letter as keycode, physical key, and key label.
-	# The latch covers holds the action map drops (echo, scan code 0).
-	var turn := SailInput.axis("turn_left", "turn_right")
-	var throttle := SailInput.axis("throttle_back", "throttle_forward")
-	rotation += turn * rotation_speed * delta
-	var forward := -global_transform.y
-	var target := forward * throttle * speed
-	if throttle < 0.0:
-		target *= REVERSE_SCALE
-	var rate := ACCEL if absf(throttle) > 0.05 else COAST
-	velocity = velocity.move_toward(target, rate * delta)
+	# W/S trim the sails (or the oars). A/D is the rudder. SailInput is unchanged.
+	var rudder := SailInput.axis("turn_left", "turn_right")
+	var trim := SailInput.axis("throttle_back", "throttle_forward")
+	_step_sailing(delta, rudder, trim)
 	move_and_slide()
 	_clamp_arena()
 	_touch_enemies()
+	_tick_mounts(delta)
 
 	if SailInput.down("fire") and fire_cooldown <= 0.0:
 		_fire_volley()
+
+func _step_sailing(delta: float, rudder: float, trim: float) -> void:
+	var stats := _hull_stats()
+	if stats["oar"]:
+		sail_amount = clampf(sail_amount + trim * 0.85 * delta, -REVERSE_SCALE, 1.0)
+	else:
+		sail_amount = clampf(sail_amount + trim * 0.7 * delta, 0.0, 1.0)
+	var forward := -global_transform.y
+	var drive := sail_amount
+	if not stats["oar"]:
+		var wind_to: Vector2 = _wind_to()
+		var wind_strength: float = _wind_strength()
+		drive *= wind_strength * Sailing.point_factor(forward, wind_to)
+	var target_speed := float(stats["max_speed"]) * drive
+	var forward_speed := velocity.dot(forward)
+	var along := move_toward(forward_speed, target_speed, (ACCEL if absf(trim) > 0.05 or drive > 0.2 else COAST) * delta)
+	var lateral := velocity - forward * forward_speed
+	velocity = forward * along + lateral * maxf(0.0, 1.0 - 3.2 * delta)
+	var rate := Sailing.turn_rate(rudder, velocity.length(), float(stats["max_speed"]), float(stats["turn"]))
+	rotation += rate * delta
+
+func _hull_stats() -> Dictionary:
+	if hull == null:
+		return {"oar": false, "max_speed": speed, "turn": rotation_speed}
+	return {
+		"oar": hull.propulsion == "oar",
+		"max_speed": hull.max_speed + _level_bonus(),
+		"turn": hull.turn_factor,
+	}
+
+func _level_bonus() -> float:
+	return minf(float(maxi(0, level - 1)) * 4.0, 20.0)
+
+func _wind_to() -> Vector2:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and "wind_to" in game:
+		return game.wind_to
+	return Vector2.RIGHT
+
+func _wind_strength() -> float:
+	var game := get_tree().get_first_node_in_group("game")
+	if game and "wind_strength" in game:
+		return float(game.wind_strength)
+	return 0.9
+
+func apply_hull(next: ShipHull) -> void:
+	hull = next
+	mount_cooldown.clear()
+	if hull:
+		mount_cooldown.resize(hull.mounts.size())
+		ammo = hull.starting_ammo
+		sail_amount = 0.55 if hull.propulsion == "sail" else 0.0
+	boarded.clear()
+
+func _tick_mounts(delta: float) -> void:
+	for i in mount_cooldown.size():
+		mount_cooldown[i] = maxf(0.0, mount_cooldown[i] - delta)
 
 func _touch_enemies() -> void:
 	if invuln > 0.0:
@@ -94,6 +150,12 @@ func _touch_enemies() -> void:
 			continue
 		if ship.has_method("knock_back"):
 			ship.knock_back(global_position)
+		if hull and hull.propulsion == "oar" and ship.has_method("take_damage") and not boarded.has(ship):
+			boarded[ship] = true
+			ship.take_damage(2)
+			var game := get_tree().get_first_node_in_group("game")
+			if game and game.has_method("toast"):
+				game.toast("Boarding party away")
 		take_damage(int(ship.get_contact_damage()))
 		return
 
@@ -103,27 +165,49 @@ func _clamp_arena() -> void:
 		global_position = game.clamp_to_arena(global_position, 36.0)
 
 func _fire_volley() -> void:
-	var forward := -global_transform.y
-	var dirs: Array[Vector2] = [forward]
-	if spread_time > 0.0:
-		dirs = [forward.rotated(-0.24), forward, forward.rotated(0.24)]
-	for dir in dirs:
-		_spawn_shot(dir)
+	if hull == null or projectile_scene == null:
+		return
+	var fired := false
+	var slowest := 0.4
+	for i in hull.mounts.size():
+		if i >= hull.weapons.size() or mount_cooldown[i] > 0.0:
+			continue
+		var weapon: ShipWeapon = hull.weapons[i]
+		if weapon.kind == "ram":
+			continue
+		if ammo <= 0:
+			break
+		var mount: ShipMount = hull.mounts[i]
+		var dir := Vector2.from_angle(global_rotation + mount.facing)
+		var proj := projectile_scene.instantiate()
+		proj.setup(dir, true, weapon.damage)
+		proj.speed = weapon.shot_speed
+		proj.snare_time = weapon.snare_time
+		if weapon.kind == "ballista":
+			proj.tint = Color(0.75, 0.55, 0.3)
+		elif weapon.kind == "harpoon":
+			proj.tint = Color(0.85, 0.9, 0.95)
+		ammo -= 1
+		proj.global_position = to_global(mount.local_position)
+		proj.global_rotation = dir.angle() + PI * 0.5
+		_entities().add_child(proj)
+		mount_cooldown[i] = weapon.reload
+		slowest = maxf(slowest, weapon.reload)
+		fired = true
+	if not fired:
+		return
 	_muzzle_flash()
-	fire_cooldown = fire_rate * (0.42 if rapid_time > 0.0 else 1.0)
+	fire_cooldown = slowest
 	can_fire = false
 	var game := get_tree().get_first_node_in_group("game")
 	if game and game.has_method("play_sfx"):
 		game.play_sfx("shoot")
 
-func _spawn_shot(dir: Vector2) -> void:
-	if projectile_scene == null:
-		return
-	var proj := projectile_scene.instantiate()
-	proj.setup(dir, true, 1)
-	proj.global_position = muzzle.global_position
-	proj.global_rotation = dir.angle() + PI * 0.5
-	_entities().add_child(proj)
+func add_ammo(amount: int) -> void:
+	var cap := 40
+	if hull:
+		cap = maxi(hull.starting_ammo + 12, 16)
+	ammo = mini(cap, ammo + amount)
 
 func _muzzle_flash() -> void:
 	if muzzle_flash_scene == null:
@@ -156,21 +240,16 @@ func take_damage(amount: int) -> void:
 		_die()
 
 func apply_pickup(kind: int) -> void:
-	match kind:
-		0:
-			health = mini(max_health, health + 3)
-			health_changed.emit(health, max_health)
-		1:
-			rapid_time = 8.0
-		2:
-			spread_time = 8.0
+	if kind == 0:
+		health = mini(max_health, health + 3)
+		health_changed.emit(health, max_health)
+	else:
+		add_ammo(8)
 
 func note_kill() -> void:
 	kills += 1
 	if kills % 5 == 0:
 		level += 1
-		speed = minf(BASE_SPEED + float(level - 1) * 6.0, 200.0)
-		fire_rate = maxf(0.16, BASE_FIRE - float(level - 1) * 0.025)
 		leveled_up.emit(level)
 
 func _die() -> void:
@@ -201,8 +280,12 @@ func reset_for_run() -> void:
 	spread_time = 0.0
 	kills = 0
 	level = 1
-	speed = BASE_SPEED
-	fire_rate = BASE_FIRE
+	sail_amount = 0.55 if hull == null or hull.propulsion == "sail" else 0.0
+	if hull:
+		ammo = hull.starting_ammo
+		mount_cooldown.resize(hull.mounts.size())
+		mount_cooldown.fill(0.0)
+	boarded.clear()
 	can_fire = true
 	fire_cooldown = 0.0
 	shot_token += 1

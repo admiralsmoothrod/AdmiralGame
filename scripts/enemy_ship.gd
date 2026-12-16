@@ -21,6 +21,7 @@ var fire_cooldown: float = 0.0
 var dead: bool = false
 var grace: float = 1.7
 var stun: float = 0.0
+var snare: float = 0.0
 var player: Node2D
 var base_modulate: Color = Color.WHITE
 var bar_width: float = 42.0
@@ -39,6 +40,9 @@ func _ready() -> void:
 
 func is_in_grace() -> bool:
 	return grace > 0.0
+
+func apply_snare(seconds: float) -> void:
+	snare = maxf(snare, seconds)
 
 func knock_back(from: Vector2) -> void:
 	var away := global_position - from
@@ -109,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	grace = maxf(0.0, grace - delta)
 	stun = maxf(0.0, stun - delta)
+	snare = maxf(0.0, snare - delta)
 	if grace > 0.0:
 		sprite.modulate = Color(base_modulate.r, base_modulate.g, base_modulate.b, 0.45)
 	elif sprite.modulate.a < 0.95 and stun <= 0.0:
@@ -122,14 +127,15 @@ func _physics_process(delta: float) -> void:
 	var to_player: Vector2 = player.global_position - global_position
 	var dist := to_player.length()
 	var dir := to_player / dist if dist > 1.0 else Vector2.UP
-	var desired := dir * speed
+	var pace := speed * (0.45 if snare > 0.0 else 1.0)
+	var desired := dir * pace
 	if kind == Kind.GUNNER:
 		if dist < 240.0:
-			desired = -dir * speed
+			desired = -dir * pace
 		elif dist < 460.0:
-			desired = Vector2(-dir.y, dir.x) * speed * 0.85
+			desired = Vector2(-dir.y, dir.x) * pace * 0.85
 	elif kind == Kind.BOSS and dist < 180.0:
-		desired = dir * speed * 0.35
+		desired = dir * pace * 0.35
 	desired += _separate()
 	velocity = desired
 	var target_rot := dir.angle() + PI * 0.5

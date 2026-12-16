@@ -2,7 +2,7 @@ extends Area2D
 
 ## Floating crate. Sail over it to collect.
 
-enum Kind { REPAIR, RAPID, SPREAD }
+enum Kind { REPAIR, AMMO }
 
 @export var kind: Kind = Kind.REPAIR
 
@@ -17,12 +17,7 @@ func _ready() -> void:
 	z_index = 4
 	monitoring = true
 	monitorable = false
-	var color := Color(0.45, 0.95, 0.55)
-	match kind:
-		Kind.RAPID:
-			color = Color(1.0, 0.86, 0.25)
-		Kind.SPREAD:
-			color = Color(0.45, 0.85, 1.0)
+	var color := Color(0.45, 0.95, 0.55) if kind == Kind.REPAIR else Color(0.72, 0.62, 0.38)
 	$Gem.color = color
 	_home = global_position
 	if not body_entered.is_connected(_on_body_entered):
