@@ -16,59 +16,63 @@ The owner's framing, kept as the source of that goal:
 2. **Small can punch up, at a cost.** Over-class gear and risky tactics are allowed. They are never free.
 3. **Risk sits on the map.** The good port is in worse water. You can refuse the trip and grind safer prey.
 4. **Loss means something, and the player picks how much.** Sinking rules are chosen when the admiral is created.
+5. **The sea behaves like a sea.** Wind, momentum, and a real turning radius. Oars are the exception, not a shortcut around sailing.
 
 ## The admiral's loop
 
-1. Create an admiral and choose how sinking works.
-2. Choose one of a few starter hulls. Each hull fights differently.
+1. Create an admiral in one of several save slots, and choose how sinking works.
+2. Choose one of five starter hulls. Each hull fights differently. You can refit that starter; you do not have to capture a ship before the first port.
 3. Sail a procedural sea. Fight ships near your class, or push outward.
-4. Salvage goes into the **hold**. It is not yours until you dock. Gear dropped by a wreck is the same: it sits in the hold until port.
-5. At a port, sell loot, buy gear, refit mounts, change hulls, hire or heal crew, and take contracts.
+4. Salvage goes into the **hold**. It is not banked until you dock. Gear dropped by a wreck sits in the hold until port. Ammo and repair supplies are the exception: they can be used as soon as they drop.
+5. At a port, sell loot, buy gear, refit mounts on the ship you have (including a starter), change hulls, hire or heal crew, and take contracts.
 6. Repeat, farther from home, against larger ships, toward ports with better stock.
 
-Gold you have already banked is not the same thing as cargo still in the hold. That split is what makes the trip back to port the risky part.
+Gold you have already banked is not the same thing as cargo still in the hold. That split is what makes the trip back to port the risky part, on every mode except the easiest.
 
 ## Sinking
 
-Chosen when starting a new admiral. Three modes:
+Chosen when starting a new admiral. Four modes, easiest first.
 
 | Mode | What you lose | What you keep |
 | --- | --- | --- |
-| Ship and cargo | The hull you were sailing, and everything in the hold | Gold already banked, and unlocks |
-| Cargo only | Everything in the hold | The ship, what is fitted on it, gold, unlocks |
-| Permadeath | The admiral | Nothing of that admiral. Start a new one |
+| Story (easiest) | Nothing. You respawn and continue. | Ship, fitted gear, hold, gold, unlocks, crew |
+| Easy | The cargo in the hold | The sailed hull (including one you captured), fitted gear, crew, gold, unlocks |
+| Normal | The hull you were sailing, everything fitted on it, and the hold | Gold already banked, and unlocks |
+| Permadeath | The admiral. Full restart. | Nothing of that admiral. No codex, no unlocks, no gold. |
 
-These three are decided. What "fitted" versus "in the hold" means for a weapon that was mounted, and whether crew survive mode 1 or 2, is not decided. See open questions.
+Normal is the mode that "has to hurt a bit." Fitted gear goes down with the ship. A toggle on that mode lets a player keep fitted gear and lose only the hull and the hold. The toggle defaults to **on** (fitted gear is lost). It is tunable if that default feels too harsh or too soft. The toggle does not exist on the other three modes.
+
+Easy means only the hold. Crew were not named separately; they stay, because the loss is cargo and nothing else.
+
+Where "respawn" puts you on Story mode is still open. See open questions.
 
 ## Gear and class
 
 Gear that hits above a ship's class is a mix, **per item**, not one global rule.
 
 - **Hard lock.** The item cannot be mounted on a ship below its class. The port can still sell it. You need a bigger hull.
-- **Penalty fit.** The item mounts, and the ship pays for it. The penalty depends on the item.
+- **Penalty fit.** The item mounts, and the ship pays for it: slower turning, a longer reload, or a crew berth tied up. The penalty is part of the item, not a special case in combat code.
 
 No item is both a free upgrade and an over-class gamble. If it fits a lesser ship with no downside, it is not over-class.
 
-## Proposed design
+**Recommendation, tunable.** One class step up, or the right kind of weapon that is simply heavy for the hull, is a penalty fit. Two or more classes up is a hard lock. A heavy gun does not mount on a cutter. A larger ballista, or a bow gun one step heavy for the cutter, mounts and makes the boat slower to turn or slower to reload. Same-class gear fits clean. If play shows that rule is too tight or too generous, change the step, not the two categories.
 
-Everything in this section is a proposal for the owner to confirm. It is how the vision can be built. It is not a decision yet.
+**Recommendation, tunable.** Hulls, gear, and map rings share **one** class ladder, so "a class 2 ship in class 2 water" is one idea, not three numbering systems. The ladder is not a pile of systems on day one. A new admiral gets a working default fit and can sail. Specialization (which mount is crewed, which ammo is in the gun, whether to force an over-class fit) is there when you open the refit screen, not dumped on the first fight. If that still feels flat, add a choice. If it feels like a spreadsheet, hide the optional layer until the first port.
 
-### Ships as builds
+## Ships
 
-A hull is not a pile of stats. It has:
+A hull has:
 
 - **Mounts**, each with a firing arc: bow, port broadside, starboard broadside, or stern. A bow cannon means you aim the ship. A broadside means you sail across the target.
 - A **tonnage** budget. Guns, sails, and stores have weight. Over the budget and the hull will not take the fit.
 - **Crew capacity.** The admiral plus 3 or 4 crew on the smallest ships. More crew on larger hulls.
-- A **cargo hold**, separate from fitted gear. Salvage and trade goods live here until you dock.
+- A **cargo hold**, separate from fitted gear. Trade goods and most salvage live here until you dock.
 
-A piece of gear is compatible when its mount size fits, its weight fits the budget, and it has the crew it needs. A penalty fit that is allowed anyway can slow the turn, lengthen the reload, or tie up crew who then cannot repair or trim sail.
+A piece of gear is compatible when its mount size fits, its weight fits the budget, and it has the crew it needs. Starter hulls use the same rules. You can change their guns, ammo, and stores at port without capturing anyone first.
 
-Class is a tier on both hulls and gear. Region danger uses the same ladder, so "bigger ships" and "deeper water" are the same scale.
+### The five starter hulls
 
-### Starter hulls
-
-Five, picked at the start. One admiral sails one of them first. The others can be bought or unlocked later. This list is the proposed five:
+These five are the set. A new admiral picks one. The others can be bought or unlocked later, in another slot or the same career.
 
 | Hull | How it fights | Why you'd pick it |
 | --- | --- | --- |
@@ -78,64 +82,65 @@ Five, picked at the start. One admiral sails one of them first. The others can b
 | Harpooner | Snags a target, then slows and drags it. | Controls a bigger ship long enough to punish it. |
 | Fast sloop | Weak guns, large hold. | The trader. Avoids fights, reaches a rich port, hauls the loot home. |
 
-### Crew
+Several save slots exist so those playstyles can be separate careers, not one admiral forced to be all of them. Recommend four slots. The count is tunable.
 
-Crew are not a buff icon. Each person is doing a job: a weapon, the sails, or repairs. The admiral is one of the berths, not a separate superpower.
+## Sailing
 
-- A mount with nobody on it does not fire.
-- Losses in a fight are immediate. A dead gunner is a silent gun until you hire or heal in port.
-- Ports are where you hire, heal, and pick up traits. Traits are small and specific (faster reload on ballistae, steadier in a ram), not a generic damage multiplier.
+Sailing mimics real life more than the current arcade boat. This replaces "coast a little, spin to aim" as the target feel.
 
-The smallest hulls have the admiral and 3 or 4 crew. That is the whole budget. Specializing means leaving something unmanned.
+- **Wind** has a direction on the water. Sailing hulls care about it. Oars do not. The galley ignores a headwind. The sloop lives by it.
+- **Points of sail.** Close-hauled, beam reach, broad reach, and a run. A sailing hull has a no-go arc into the wind, about 45 degrees either side. Inside that arc it makes no headway until it tacks. The angle is tunable.
+- **Momentum.** Speed carries. Releasing the helm does not stop the ship. Stopping takes time, and more time when you are heavy or fast.
+- **Turning radius.** You do not spin in place under sail. The turn is tighter when you are slow and wider when you are fast. Oared hulls turn tighter and can back down.
 
-### Risk, reward, and the sea
+Aiming a bow gun still means aiming the hull. On a sailing ship that is a real maneuver, not a pivot.
 
-- Cargo and salvage stay in the hold until you dock. Dying on the way home is the interesting loss.
-- Danger rises in rings out from home water. Same-class prey is the safe grind. Bigger ships and the ports that sell above-class gear are farther out.
-- Shallows and reefs are real. A large hull cannot follow a small one through them. That is the small ship's edge, not a damage bonus.
-- The map is procedural. A port you discovered should still be there later. See open questions on seeds.
+## Crew, boarding, and the map
 
-### Other systems worth building toward
+These are still proposals. The owner has not signed off on the details. They are here so the roadmap has somewhere to go.
 
-- **Boarding and capture.** A damaged ship can be taken. That is a second way to get a bigger hull, besides buying one.
-- **Wind.** Sails care about the wind. Oars do not. The galley ignores a headwind. The sloop lives by it.
-- **Ammo.** Not every shot is the same ball. Chain shot for sails, grapeshot for crew. Stock is cargo, bought in port, not a timed power-up.
-- **Eras by distance.** Near home: ballistae and light guns. Farther out: cannon, then heavy guns. The water you are in tells you the technology.
-- **Ports are not identical.** Each has a specialty, its own prices, and contracts or bounties. A port deep in danger stocks the gear that can punch above class.
+Crew are not a buff icon. Each person is doing a job: a weapon, the sails, or repairs. The admiral is one of the berths. A mount with nobody on it does not fire. Losses in a fight would be immediate, and ports are where you hire, heal, and pick up narrow traits. That system waits until the hulls and the first port exist. It should show up as an optional layer, not the first screen.
 
-### Suggested build order
+Boarding and capture are a later way to take a damaged hull. They are not required before the first port, and they are not required to modify a starter.
 
-Visual work runs alongside all of this. It does not wait for a finished art direction, and it does not replace these steps.
-
-1. Ship and gear data: mounts, firing arcs, and three of the starter hulls actually playable.
-2. Salvage drops, and one port with a refit screen.
-3. A procedural sea with danger zones and more than one port.
-4. Crew jobs, boarding, wind, and ammo types.
+- Cargo and most salvage stay in the hold until you dock. Ammo and repair supplies do not: they drop from fights and can be used immediately. Rapid-fire and spread-shot style power-ups do not belong in the game.
+- Danger rises in rings out from home water. Same-class prey is the safer grind. Bigger ships and the ports that sell above-class gear are farther out.
+- Shallows and reefs are proposed as the small ship's edge: a large hull cannot follow through them.
+- The map is procedural. Whether each save slot keeps its own seed, so ports stay put, is still open.
+- Near home: ballistae and light guns. Farther out: cannon, then heavy guns. Proposed, not scheduled ahead of the first port.
+- Ports are not identical. Each would have a specialty, its own prices, and contracts or bounties.
 
 ## Graphics
 
-Not decided. The early particle-effect ideas (wake, shot trails, impacts, explosions, foam) are the direction the owner liked. The effects in the current build are being judged now. Do not lock a style, a palette, or a "final" look in this document until that judgment is in.
+The game stays top-down. The art needs a rework toward something more realistic. That rework is planned, not done. The current particle set is a stand-in while that work happens.
 
-Whatever the look becomes, it has to stay readable: which way the ship is pointing, which mounts are firing, what the wind is doing, and how large the other hull is. Class and arc matter more than spectacle.
+Direction for the rework:
+
+- **Water.** A sea surface read from above: swell, wind streaks, and foam that belongs to the hull's speed, not a flat color with sparks on it. Shallows should look shallower.
+- **Hulls.** Wooden ships seen from above, with deck, masts, and guns you can tell apart. Class should read as size and shape, not as a tint.
+- **Wakes.** A wake that matches speed and turn, longer and wider on a heavier hull, thin on a cutter.
+- **Light.** Sun on water and on deck, still from above. No switch to a 3D camera. Time of day can wait.
+- **Weapons and hits.** Muzzle smoke, spray, and a sinking hull should read as powder, water, and wood. They should not read as arcade pickups.
+
+Readability still wins: which way the bow points, which mount fired, where the wind is, how large the other ship is.
 
 ## How the current build maps
 
-The playable game is one arena fight. It is useful as combat feel and as a place to judge effects. It is not the admiral loop.
+The playable game is one arena fight. It is useful as a place to judge effects. It is not the admiral loop, and its handling is not the target sailing model.
 
 | This design | In the build today |
 | --- | --- |
-| Choose a starter hull | One player boat. No choice. |
-| Mounts and firing arcs | One bow gun. The whole boat aims it. |
+| Five starter hulls, several save slots | One player boat. No choice and no slots. |
+| Mounts and firing arcs; starters can be refit | One bow gun. The whole boat aims it. Nothing to refit. |
 | Crew of admiral + 3–4 | No crew. |
 | Hold, salvage, dock, refit | No cargo and no ports. A kill adds score. |
-| Gear drops and class locks | No gear. Pickups are repair, rapid fire, and spread shot for a few seconds. |
-| Danger rings and a procedural sea | A fixed bay, 5200 by 3400, and waves of chasers, tanks, gunners, and a boss. |
-| Sinking modes | The round ends. Best score is saved. You sail again on the same terms. |
-| Wind, ammo, boarding | Not present. Enemies bump the hull; the bump is a short nudge, not a capture. |
+| Ammo and repairs now; no arcade power-ups | Pickups are repair, rapid fire, and spread shot for a few seconds. Repair is the only one that stays in spirit. |
+| One class ladder, danger rings, a procedural sea | A fixed bay, 5200 by 3400, and waves of chasers, tanks, gunners, and a boss. |
+| Four sinking modes | The round ends. Best score is saved. You sail again on the same terms. |
+| Wind, points of sail, momentum, turning radius | The boat coasts and turns at a fixed rate. No wind. |
+| Realistic top-down rework | Top-down already. Water, hulls, wakes, and hits are still the prototype look. |
 
-The wave enemies and the timed pickups are the prototype's stand-in for "harder ships" and "getting stronger." Both cut against the pillars. New work should replace them with hulls, gear, and ports, not add more pickup types.
-
-What is worth keeping as feel, until the owner says otherwise: top-down steering, a boat that coasts, weapons that care which way the hull points, and the particle work around wakes, shots, splashes, and sinking.
+Do not add more timed combat pickups. Replace rapid fire and spread shot when the gear and ammo model exists. Keep repair supplies as the ancestor of the repair items that drop and apply immediately.
 
 ## Data, so content can grow
 
@@ -143,12 +148,13 @@ Ships, gear, and ports should be Godot `Resource` files, not stats buried in scr
 
 Keep the **template** separate from the **ship you are sailing**.
 
-- `ShipHull` is the catalog entry: id, name, class, tonnage budget, crew berths, hold size, speed and turn, whether it uses sails, oars, or both, and its mounts.
+- `ShipHull` is the catalog entry: id, name, class, tonnage budget, crew berths, hold size, sail or oar or both, speed and turn, and its mounts.
 - `Mount` is an arc (bow, port, starboard, stern), a size, and where it sits on the hull.
-- `Gear` is the catalog entry: id, class, weight, crew required, mount size, and a fit rule of hard lock or penalty. Weapons name the arcs they can sit on, their reload, and which ammo they take. Penalties are data (turn, reload, crew tied up), not a special case in combat code.
+- `Gear` is the catalog entry: id, class, weight, crew required, mount size, and a fit rule of hard lock or penalty. Weapons name the arcs they can sit on, their reload, and which ammo they take. Penalties are data (turn, reload, crew tied up).
+- `Ammo` and repair supplies are items you can hold and use without a port.
 - `Port` is id, danger ring, specialty, stock, price shifts, and the contracts it offers.
-- The sailed ship is a small save object: which hull, what is mounted, who is crewing it, what is in the hold. That object is not the catalog resource. It is the admiral's current build.
-- `AdmiralSave` lives under `user://`: name, the sinking mode, banked gold, unlocks, and the sailed ship. Catalog resources stay in the project. The save points at them by id.
+- The sailed ship is a small save object: which hull, what is mounted, who is crewing it, what is in the hold. That object is not the catalog resource.
+- Each save slot is an `AdmiralSave` under `user://`: name, sinking mode, whether normal mode's fitted-gear toggle is on, banked gold, unlocks, and the sailed ship. Catalog resources stay in the project. The save points at them by id.
 
 A sensible layout:
 
@@ -159,31 +165,36 @@ data/ports/home.tres
 data/ammo/chain_shot.tres
 ```
 
-Combat code should ask the sailed ship "what is on the bow mount, and is it crewed?" rather than branching on the hull's name. That is what lets a cutter and a later frigate share one weapons pass.
+Combat code should ask the sailed ship "what is on the bow mount, is it crewed, and what is loaded?" rather than branching on the hull's name.
 
 ## Decisions already made
 
-- Sinking is a mode chosen for the admiral: lose ship and cargo but keep gold and unlocks; lose only the hold; or permadeath.
-- Over-class gear is per item. Some pieces are hard-locked by ship class. Some mount with penalties.
+- Four sinking modes: Story (respawn, lose nothing), Easy (hold only), Normal (ship, fitted gear, and hold; gold and unlocks stay, with fitted-gear loss as a toggle that defaults on), Permadeath (full restart, nothing carries).
+- Over-class gear is per item: hard lock or penalty fit. Recommended split: one class up can penalty-fit, two or more is locked. Tunable.
+- One shared class ladder, with specialization available but not required up front. Tunable.
+- The five starter hulls above are the set, and they can be refit without boarding first.
+- Several save slots, so different playstyles are different careers. Recommend four.
+- Ammo and repair supplies drop and can be used immediately. Other arcade power-ups (rapid fire, spread shot) go.
+- Sailing is realistic: wind, points of sail, momentum, turning radius. Oars ignore wind.
+- Boarding is not required before the first port.
+- Graphics stay top-down and get a realistic rework (water, hulls, wakes, light). Not done yet.
 - Progression is structure and choice, not timed power-ups.
-- Graphics direction is explicitly not chosen yet.
 
 ## Open questions
 
-For the owner. None of these are decided by this document.
+Resolved questions are not repeated here.
 
-1. In the ship-loss mode, does fitted gear go down with the hull, or only loose cargo in the hold?
-2. In the cargo-only mode, do crew survive, and do you keep a captured hull you were sailing?
-3. Does permadeath wipe every unlock, or is there a thin codex that outlives the admiral?
-4. Are the five starter hulls above the right five, and are three of them enough for the first playable choice?
-5. Is class a single ladder shared by hulls, gear, and map rings, or do those tiers differ?
-6. Which early weapons are hard-locked, and which take a penalty? A heavy gun on a cutter is the case to decide first.
-7. Do the current arcade pickups disappear entirely, or does something like bought repair supplies and ammo remain as cargo?
-8. Should the eventual ship still steer like today's boat (coast, turn the hull to aim), or does sailing change once wind and oars exist?
-9. Is boarding required before the first port, or is it step 4 of the roadmap as proposed?
-10. One admiral save, or several slots? Does a procedural map keep its seed so ports stay put?
-11. Graphics: stay top-down 2D, and which of the current effects stay after they are judged?
+1. On Story mode, where do you respawn: the last port, or a point near the wreck?
+2. Does each save slot keep its own map seed, so the ports you found stay where they were?
+3. When crew jobs exist, do losses last until you hire or heal in port?
 
 ## Roadmap
 
-Same order as the proposed build steps above. Step 1 is the first thing that makes this document true in the game: mounts, arcs, and more than one hull. Until that exists, the prototype remains a prototype.
+Visual work runs alongside these steps. The realistic top-down rework does not block them, and it does not replace them.
+
+1. Ship and gear data: mounts, firing arcs, the five starter hulls as data, and a refit that can change a starter's fit. Several admiral save slots, including the sinking mode.
+2. Salvage drops (gear into the hold; ammo and repairs usable immediately), and one port with that refit screen.
+3. A procedural sea with danger zones, wind, and more than one port.
+4. Crew jobs, boarding, points of sail in full, and ammo types beyond the first repair-and-ball loadout.
+
+Step 1 is the first thing that makes this document true in the game. Until those hulls exist, the prototype remains a prototype.
