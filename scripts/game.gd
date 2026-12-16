@@ -138,7 +138,10 @@ func _process(delta: float) -> void:
 		if traffic and traffic.has_method("tick"):
 			traffic.tick(delta)
 	if sea_mat:
-		sea_mat.set_shader_parameter("scroll", wind_to * wind_phase * 0.05)
+		sea_mat.set_shader_parameter("scroll", wind_to * wind_phase * 0.04)
+		sea_mat.set_shader_parameter("wind_dir", wind_to)
+		sea_mat.set_shader_parameter("sun_dir", VisualSettings.sun_dir())
+		sea_mat.set_shader_parameter("detail", VisualSettings.detail())
 	if wind_rose:
 		wind_rose.queue_redraw()
 
@@ -403,6 +406,23 @@ func _build_sea() -> void:
 	ribbon.name = "WakeRibbon"
 	$World.add_child(ribbon)
 	$World.move_child(ribbon, 1)
+	var sky := preload("res://scripts/sky_layer.gd").new()
+	sky.name = "Sky"
+	$World.add_child(sky)
+
+func _build_grade() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Grade"
+	layer.layer = 1
+	add_child(layer)
+	var veil := ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/grade.gdshader")
+	mat.set_shader_parameter("strength", 0.12 if VisualSettings.quality == 0 else 0.22)
+	veil.material = mat
+	layer.add_child(veil)
 
 func _build_border() -> void:
 	var line := Line2D.new()
@@ -419,6 +439,7 @@ func _build_border() -> void:
 	$World.add_child(line)
 
 func _build_ui() -> void:
+	_build_grade()
 	hud = _full_control()
 	var hud_layer := CanvasLayer.new()
 	hud_layer.name = "HUD"
