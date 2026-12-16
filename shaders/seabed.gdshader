@@ -41,16 +41,12 @@ void fragment() {
 	float hx = bed_height(local + vec2(0.4, 0.0));
 	float hz = bed_height(local + vec2(0.0, 0.4));
 	vec3 n = normalize(vec3(h - hx, 0.4, h - hz));
-	float rip = 0.5 + 0.5 * sin(local.x * 2.6 + local.y * 0.4 + rip_phase);
-	vec3 sand = sand_color * (0.94 + 0.06 * rip);
-	vec3 col = mix(sand, rock_color, smoothstep(0.2, 0.6, reef * 4.0));
-	float coral = smoothstep(0.4, 0.75, reef * 3.2) * smoothstep(0.4, 0.85, 0.5 + 0.5 * sin(local.x * 0.21 + bed_r2));
-	col = mix(col, coral_color, coral * 0.8);
-	float grass = smoothstep(0.6, 0.95, 0.5 + 0.5 * sin(local.x * 0.85 + rip_phase)) * clamp((h + 14.0) / 8.0, 0.0, 1.0);
-	col = mix(col, kelp_color, grass * 0.72);
-	col *= mix(0.25, 1.0, clamp((h + 42.0) / 34.0, 0.0, 1.0));
-	float cau = pow(max(0.55 + 0.3 * sin(local.x * 0.33 + wave_time * 0.65 + bed_b1) + 0.3 * sin(local.y * 0.27 - wave_time * 0.5 + bed_b2), 0.0), 3.0);
-	col += cau * vec3(0.2, 0.18, 0.08) * clamp((h + 12.0) / 9.0, 0.0, 1.0);
+	vec3 col = mix(sand_color, rock_color, smoothstep(0.2, 0.6, reef * 4.0));
+	float coral = smoothstep(0.45, 0.8, reef * 3.0);
+	col = mix(col, coral_color, coral * 0.65);
+	float grass = clamp((h + 16.0) / 10.0, 0.0, 1.0) * (1.0 - reef);
+	col = mix(col, kelp_color, grass * 0.35);
+	col *= mix(0.35, 1.0, clamp((h + 36.0) / 30.0, 0.0, 1.0));
 	float ndl = clamp(dot(n, normalize(vec3(-0.35, 0.86, -0.28))), 0.0, 1.0);
-	ALBEDO = col * (0.42 + 0.58 * ndl);
+	ALBEDO = col * (0.55 + 0.45 * ndl);
 }
