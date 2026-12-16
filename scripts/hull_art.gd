@@ -8,9 +8,15 @@ var wood := Color(0.42, 0.26, 0.13)
 var profile := "cutter"
 var oared := false
 var cloth := Color(0.9, 0.88, 0.78)
+var marks: Array[Vector2] = []
+var _wood: Texture2D
+var _canvas: Texture2D
 
 func _ready() -> void:
-	z_index = 1
+	z_index = 2
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_wood = load("res://assets/textures/wood.png")
+	_canvas = load("res://assets/textures/canvas.png")
 
 func _process(_delta: float) -> void:
 	queue_redraw()
@@ -54,26 +60,114 @@ func configure_enemy(kind_id: int) -> void:
 		boat.bar_y = -length * 0.5 - 16.0
 	queue_redraw()
 
+func add_mark(local_pos: Vector2) -> void:
+	marks.append(local_pos)
+	if marks.size() > 10:
+		marks.remove_at(0)
+	queue_redraw()
+
 func _draw() -> void:
-	var hull := _hull_points()
-	var shadow := Vector2(12.0, 16.0).rotated(-global_rotation)
-	for i in 3:
-		var spread := 4.0 + float(i) * 5.0
-		var faded := PackedVector2Array()
-		for point in hull:
-			faded.append(point + shadow + shadow.normalized() * spread * 0.15)
-		draw_colored_polygon(faded, Color(0.01, 0.02, 0.04, 0.1 - float(i) * 0.02))
-	var lit := wood.lightened(0.18)
-	var shade := wood.darkened(0.28)
-	draw_colored_polygon(hull, shade)
-	draw_colored_polygon(_inset(hull, 0.78), lit)
-	draw_colored_polygon(_inset(hull, 0.62), wood.darkened(0.08))
-	_planks()
+	var hull := _shifted(_hull_points())
+	_shadow(hull)
+	_wood_hull(hull)
+	_deck()
+	_weapons()
 	_gunwale(hull)
+	_damage()
 	if oared:
 		_oars()
 	else:
 		_sails()
+
+func _hurt() -> float:
+	var boat := get_parent()
+	if boat == null or not ("health" in boat) or not ("max_health" in boat):
+		return 0.0
+	return 1.0 - clampf(float(boat.health) / float(maxi(1, int(boat.max_health))), 0.0, 1.0)
+
+func _shifted(points: PackedVector2Array) -> PackedVector2Array:
+	var list := _hurt() * 0.1
+	var out := PackedVector2Array()
+	for point in points:
+		out.append(Vector2(point.x + point.y * list, point.y))
+	return out
+
+func _shadow(points: PackedVector2Array) -> void:
+	var base := VisualSettings.shadow_offset(14.0).rotated(-global_rotation)
+	for i in 4:
+		var faded := PackedVector2Array()
+		var extra := base.normalized() * (3.0 + float(i) * 4.0)
+		for point in points:
+			faded.append(point + base + extra)
+		draw_colored_polygon(faded, Color(0.01, 0.015, 0.03, 0.09 - float(i) * 0.015))
+
+func _wood_hull(points: PackedVector2Array) -> void:
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var tint := wood.lightened(0.08)
+	tint = tint.darkened(_hurt() * 0.35)
+	for point in points:
+		colors.append(tint)
+		uvs.append(Vector2(point.x / maxf(beam, 1.0) + 0.5, point.y / maxf(length, 1.0) + 0.5))
+	if _wood:
+		draw_polygon(points, colors, uvs, _wood)
+	else:
+		draw_colored_polygon(points, tint)
+	var deck := _shifted(_inset(_hull_points(), 0.72))
+	var deck_colors := PackedColorArray()
+	var deck_uvs := PackedVector2Array()
+	var deck_tint := wood.lightened(0.28).darkened(_hurt() * 0.2)
+	for point in deck:
+		deck_colors.append(deck_tint)
+		deck_uvs.append(Vector2(point.x / maxf(beam, 1.0) + 0.5, point.y / maxf(length, 1.0) + 0.5))
+	if _wood:
+		draw_polygon(deck, deck_colors, deck_uvs, _wood)
+	else:
+		draw_colored_polygon(deck, deck_tint)
+
+func _deck() -> void:
+	var hatch := wood.darkened(0.25)
+	draw_rect(Rect2(-beam * 0.12, length * 0.02, beam * 0.24, length * 0.12), hatch)
+	draw_circle(Vector2(0, length * 0.22), 3.2, wood.darkened(0.35))
+	var rows := 7 if VisualSettings.quality > 0 else 4
+	var line := wood.darkened(0.18)
+	line.a = 0.65
+	for i in rows:
+		var y := lerpf(-length * 0.22, length * 0.28, float(i) / float(rows - 1))
+		var half := beam * 0.26 * (1.0 - absf(y) / (length * 0.6))
+		draw_line(Vector2(-half, y), Vector2(half, y), line, 1.0)
+	if VisualSettings.quality > 0:
+		for i in 3:
+			var cy := lerpf(-length * 0.05, length * 0.18, float(i) / 2.0)
+			draw_circle(Vector2(-beam * 0.08, cy), 1.3, Color(0.15, 0.1, 0.08, 0.8))
+			draw_circle(Vector2(beam * 0.08, cy), 1.3, Color(0.15, 0.1, 0.08, 0.8))
+
+func _weapons() -> void:
+	var boat := get_parent()
+	if boat == null or not ("hull" in boat) or boat.hull == null:
+		return
+	for mount in boat.hull.mounts:
+		var origin: Vector2 = _shifted(PackedVector2Array([mount.local_position]))[0]
+		var aim := Vector2.from_angle(mount.facing)
+		var metal := Color(0.18, 0.17, 0.16)
+		if boat.hull.weapons.size() > 0 and str(boat.hull.weapons[0].kind) == "ballista":
+			draw_line(origin, origin + aim * 10.0, Color(0.42, 0.3, 0.16), 2.0)
+		elif boat.hull.weapons.size() > 0 and str(boat.hull.weapons[0].kind) == "harpoon":
+			draw_line(origin, origin + aim * 12.0, Color(0.75, 0.78, 0.8), 1.6)
+		else:
+			draw_line(origin, origin + aim * 9.0, metal, 3.0)
+			draw_circle(origin + aim * 9.0, 1.8, metal.lightened(0.2))
+
+func _damage() -> void:
+	var hurt := _hurt()
+	for spot in marks:
+		var at := _shifted(PackedVector2Array([spot]))[0]
+		draw_circle(at, 3.5, Color(0.08, 0.05, 0.04, 0.85))
+		if hurt > 0.35:
+			draw_arc(at, 6.0, 0.0, TAU, 10, Color(0.2, 0.08, 0.04, 0.7), 1.4)
+	if hurt > 0.55:
+		var flame := Color(0.95, 0.45, 0.12, 0.55 + 0.2 * sin(Time.get_ticks_msec() * 0.02))
+		draw_circle(Vector2(beam * 0.05, length * 0.05), 5.0 + hurt * 4.0, flame)
 
 func _hull_points() -> PackedVector2Array:
 	var nose := -length * 0.5
@@ -184,15 +278,25 @@ func _sails() -> void:
 		_sail_cloth(PackedVector2Array([jib_foot, jib_head, jib_clew]), amount * 0.85)
 
 func _sail_cloth(points: PackedVector2Array, amount: float) -> void:
+	var torn := _hurt()
 	var fill := cloth
-	fill.a = 0.92
-	draw_colored_polygon(points, fill)
-	var seam := cloth.darkened(0.18)
-	seam.a = 0.7
+	fill.a = 0.94 - torn * 0.35
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	for i in points.size():
+		var shade := 0.82 + 0.18 * float(i % 2)
+		colors.append(Color(fill.r * shade, fill.g * shade, fill.b * shade, fill.a))
+		uvs.append(Vector2(0.48 + float(i) * 0.03, 0.5))
+	if _canvas:
+		draw_polygon(points, colors, uvs, _canvas)
+	else:
+		draw_colored_polygon(points, fill)
 	if points.size() >= 3:
-		draw_line(points[0].lerp(points[1], 0.5), points[2], seam, 1.0)
-	var shade := Color(0.55, 0.5, 0.4, 0.18 + (1.0 - amount) * 0.1)
-	draw_polyline(points, shade, 1.4)
+		draw_line(points[0].lerp(points[1], 0.45), points[2], Color(0.72, 0.66, 0.55, 0.45), 1.0)
+	if torn > 0.4 and points.size() >= 3:
+		draw_line(points[1], points[1].lerp(points[2], 0.45), Color(0.25, 0.18, 0.12, 0.8), 1.3)
+	var shade := Color(0.35, 0.32, 0.28, 0.16 + (1.0 - amount) * 0.12)
+	draw_polyline(points, shade, 1.5)
 
 func _oars() -> void:
 	var effort := clampf(absf(_sail_amount()), 0.15, 1.0)
