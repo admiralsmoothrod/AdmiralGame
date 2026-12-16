@@ -45,10 +45,8 @@ func _sample(body: Node) -> void:
 	var points: Array = trails.get(id, [])
 	if not points.is_empty() and points.back().at.distance_to(at) < MIN_STEP:
 		return
-	var forward: Vector2 = -ship.global_transform.y
 	points.append({
 		"at": at,
-		"side": Vector2(-forward.y, forward.x),
 		"width": beam * clampf(speed / 130.0, 0.2, 1.35),
 		"age": 0.0,
 		"strength": clampf(speed / 150.0, 0.2, 1.0),
@@ -64,12 +62,20 @@ func _draw() -> void:
 			var a: Dictionary = points[i - 1]
 			var b: Dictionary = points[i]
 			var fade: float = (1.0 - float(b.age) / LIFE) * float(b.strength)
-			var left_a: Vector2 = a.at + a.side * float(a.width)
-			var right_a: Vector2 = a.at - a.side * float(a.width)
-			var left_b: Vector2 = b.at + b.side * float(b.width) * 1.08
-			var right_b: Vector2 = b.at - b.side * float(b.width) * 1.08
+			var travel: Vector2 = b.at - a.at
+			if travel.length_squared() < 1.0:
+				continue
+			# One perpendicular for the whole segment. Mixing each sample's
+			# own side folds the quad when a hull yaws, and that polygon
+			# fails to triangulate.
+			var side := Vector2(-travel.y, travel.x).normalized()
 			var foam := Color(0.82, 0.92, 0.93, 0.28 * fade)
-			draw_colored_polygon(PackedVector2Array([left_a, left_b, right_b, right_a]), foam)
+			draw_colored_polygon(PackedVector2Array([
+				a.at + side * float(a.width),
+				b.at + side * float(b.width),
+				b.at - side * float(b.width),
+				a.at - side * float(a.width),
+			]), foam)
 			var core := Color(0.93, 0.97, 0.96, 0.2 * fade)
 			var mid_a: Vector2 = a.at
 			var mid_b: Vector2 = b.at

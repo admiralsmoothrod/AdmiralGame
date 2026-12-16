@@ -68,7 +68,7 @@ func _apply_kind() -> void:
 		Kind.CHASER:
 			visual = 0.10
 			speed = minf(98.0 + float(maxi(0, wave_number - 1)) * 7.0, 140.0)
-			max_health = 2 + int(wave_number / 3)
+			max_health = 2 + int(wave_number / 3.0)
 			contact_damage = 1
 			score_value = 100
 			base_modulate = Color(1.0, 0.72, 0.66)
@@ -82,7 +82,7 @@ func _apply_kind() -> void:
 		Kind.GUNNER:
 			visual = 0.125
 			speed = 50.0
-			max_health = 3 + int(wave_number / 2)
+			max_health = 3 + int(wave_number / 2.0)
 			contact_damage = 1
 			shot_damage = 1
 			score_value = 175
@@ -243,10 +243,10 @@ func die() -> void:
 		if kind == Kind.BOSS:
 			game.spawn_explosion(global_position + Vector2(28, -16), 1.35, false)
 	elif explosion_scene:
-		var exp := explosion_scene.instantiate()
-		exp.global_position = global_position
-		_entities().add_child(exp)
-		exp.play()
+		var burst := explosion_scene.instantiate()
+		burst.global_position = global_position
+		_entities().add_child(burst)
+		burst.play()
 	collision_layer = 0
 	set_physics_process(false)
 	if game and game.has_method("on_enemy_killed"):
