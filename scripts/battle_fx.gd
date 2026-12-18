@@ -6,18 +6,28 @@ extends Node2D
 var kind := "splash"
 var age := 0.0
 var life := 0.8
+var dir := Vector2.UP
+var style := "cannon"
+var power := 1.0
 
-static func place(host: Node, at: Vector2, fx_kind: String) -> void:
+static func place(host: Node, at: Vector2, fx_kind: String, shot_dir: Vector2 = Vector2.UP, shot_style: String = "cannon", shot_power: float = 1.0) -> void:
 	if host == null:
 		return
 	var fx := BattleFx.new()
 	fx.kind = fx_kind
+	fx.dir = shot_dir
+	fx.style = shot_style
+	fx.power = shot_power
 	if fx_kind == "slick":
 		fx.life = 1.6
+	elif fx_kind == "flash":
+		fx.life = 0.32
 	elif fx_kind == "smoke":
-		fx.life = 2.4
-	elif fx_kind == "splash" or fx_kind == "splinter":
+		fx.life = 1.5
+	elif fx_kind == "ram":
 		fx.life = 1.15
+	elif fx_kind == "splash" or fx_kind == "splinter":
+		fx.life = 1.2
 	else:
 		fx.life = 0.7
 	host.add_child(fx)
@@ -31,8 +41,7 @@ func _process(delta: float) -> void:
 		var game := get_tree().get_first_node_in_group("game")
 		if game and "wind_to" in game:
 			wind = game.wind_to
-		global_position += wind * 22.0 * delta
-		global_position += Vector2(0, -6.0) * delta
+		global_position += wind * 34.0 * delta
 	if age >= life:
 		queue_free()
 		return

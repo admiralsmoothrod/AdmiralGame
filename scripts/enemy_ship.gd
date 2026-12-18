@@ -319,6 +319,12 @@ func _shoot(dir: Vector2) -> void:
 			_spawn_shot(dir.rotated(angle))
 	else:
 		_spawn_shot(dir)
+	var host := _entities()
+	if host:
+		BattleFx.place(host, $Muzzle.global_position, "flash", dir, "cannon", 1.05)
+		BattleFx.place(host, $Muzzle.global_position + dir * 18.0, "smoke", dir, "cannon", 0.75)
+	set_meta("recoil_dir", -dir.normalized())
+	set_meta("recoil", 0.8)
 	var game := get_tree().get_first_node_in_group("game")
 	if game and game.has_method("play_sfx"):
 		game.play_sfx("shoot")
