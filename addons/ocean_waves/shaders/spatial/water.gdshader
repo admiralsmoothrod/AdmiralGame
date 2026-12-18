@@ -103,31 +103,22 @@ void fragment() {
 	float crest_mask = smoothstep(-0.15, 0.55, wave_height / 12.0);
 	foam_factor *= mix(0.25, 1.0, crest_mask);
 	foam_factor *= dist < 1800.0 ? 1.0 : exp(-(dist - 1800.0) * 0.004);
-	vec3 gradient = vec3(slope, foam_acc);
 
-	// Top-down: the seabed is only a few metres under the surface, while the
-	// camera is hundreds of metres up. Measure that gap in view space.
+	// The bed stays under the surface. A bank only shifts the water toward
+	// turquoise. It does not open a hole onto sand, coral, or a pale disc.
 	float depth_tex = texture(depth_texture, SCREEN_UV).r;
 	vec4 bed_pos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_tex, 1.0);
 	bed_pos.xyz /= bed_pos.w;
 	float gap = abs(bed_pos.z - VERTEX.z);
-	float shore = exp(-max(gap - 1.5, 0.0) / 14.0);
-	ALPHA = mix(0.28, 0.94, 1.0 - shore);
-	float shore_edge = clamp(fwidth(shore) * 22.0, 0.0, 1.0);
-	if (shore_edge > 0.08) {
-		foam_factor = max(foam_factor, shore_edge * 0.85);
-	}
-	vec2 refr = gradient.xy * shore * 0.02;
+	float bank = exp(-max(gap - 10.0, 0.0) / 26.0);
+	ALPHA = mix(0.9, 0.97, 1.0 - bank);
+	vec2 refr = slope.xy * bank * 0.008;
 	vec3 screen_albedo = texture(screen_texture, SCREEN_UV + refr).rgb;
-	float absorb_r = 1.0 - exp(-gap / max(depth_color_consumption.r, 0.5));
-	float absorb_g = 1.0 - exp(-gap / max(depth_color_consumption.g, 0.5));
-	float absorb_b = 1.0 - exp(-gap / max(depth_color_consumption.b, 0.5));
-	vec3 tinted = screen_albedo * vec3(1.0 - absorb_r, 1.0 - absorb_g * 0.35, 1.0 - absorb_b * 0.15);
-	vec3 depth_water_color = mix(tinted, water_color.rgb, 1.0 - shore * 0.85);
+	vec3 underwater = vec3(0.03, 0.16, 0.18);
+	vec3 seen = mix(underwater, screen_albedo, 0.22);
+	vec3 depth_water_color = mix(water_color.rgb, seen, bank * 0.35);
 	float crest = clamp(wave_height / 16.0, -0.4, 0.55);
 	depth_water_color *= 1.0 + crest * 0.18;
-	vec3 shoal_tint = vec3(0.25, 0.78, 0.74);
-	depth_water_color = mix(depth_water_color, shoal_tint, shore * 0.8);
 	ALBEDO = mix(depth_water_color, foam_color.rgb, clamp(foam_factor, 0.0, 1.0));
 	fresnel = mix(pow(1.0 - dot(VIEW, NORMAL), 5.0*exp(-2.69*roughness)) / (1.0 + 22.7*pow(roughness, 1.5)), 1.0, REFLECTANCE);
 	ROUGHNESS = (1.0 - fresnel) * foam_factor + 0.4; // Roughness is proportional to foam/fog amount and fresnel.
