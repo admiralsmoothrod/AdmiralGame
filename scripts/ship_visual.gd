@@ -589,6 +589,11 @@ func _process(delta: float) -> void:
 		_buoy_pitch = lerpf(_buoy_pitch, target_pitch, tilt)
 		_buoy_roll = lerpf(_buoy_roll, target_roll, tilt)
 	global_position = Vector3(at.x, _buoy_y - sink, at.y)
+	var kick := float(body.get_meta("recoil", 0.0))
+	if kick > 0.0:
+		var kick_dir: Vector2 = body.get_meta("recoil_dir", Vector2.ZERO)
+		global_position += Vector3(kick_dir.x * 14.0, 5.0, kick_dir.y * 14.0) * kick
+		body.set_meta("recoil", maxf(0.0, kick - delta * 4.2))
 	var yaw := -body.global_rotation
 	var rate := wrapf(body.global_rotation - _prev_yaw, -PI, PI) / maxf(delta, 0.001)
 	_prev_yaw = body.global_rotation
@@ -603,6 +608,9 @@ func _process(delta: float) -> void:
 	var cross := heading.cross(Waves.wind)
 	var heel := -rudder * clampf(speed / 150.0, 0.0, 1.0) * 0.18 + clampf(cross, -1.0, 1.0) * sail * 0.06
 	rotation = Vector3(_buoy_pitch + extra_pitch, yaw, _buoy_roll + heel)
+	var kick_now := float(body.get_meta("recoil", 0.0))
+	if kick_now > 0.0:
+		rotate_object_local(Vector3(1, 0, 0), -kick_now * 0.3)
 	scale = Vector3(squash, squash, squash)
 	_cloth(sail, heading)
 	_row(speed, sail)

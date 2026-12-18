@@ -13,6 +13,7 @@ var tint: Color = Color(1, 0.93, 0.5)
 var style := "cannon"
 var life := 0.0
 var spent := false
+var _puff_at := 0.0
 
 func setup(dir: Vector2, player_shot: bool, dmg: int) -> void:
 	direction = dir
@@ -47,7 +48,25 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	life += delta
+	_puff_trail()
 	queue_redraw()
+
+func _puff_trail() -> void:
+	if style != "cannon" and style != "pop":
+		return
+	if life - _puff_at < 0.16:
+		return
+	_puff_at = life
+	var host := get_tree().get_first_node_in_group("entities")
+	if host == null:
+		return
+	var live := 0
+	for child in host.get_children():
+		if child is BattleFx and str(child.kind) == "smoke":
+			live += 1
+	if live > 28:
+		return
+	BattleFx.place(host, global_position, "smoke", direction, style, 0.42 if style == "pop" else 0.55)
 
 func _draw() -> void:
 	if get_tree().get_first_node_in_group("view3d"):
@@ -102,6 +121,12 @@ func _impact(fx_kind: String) -> void:
 		return
 	var host := get_tree().get_first_node_in_group("entities")
 	if host:
-		BattleFx.place(host, global_position, fx_kind)
+		var punch := 1.25 if style == "cannon" else 0.95
+		if style == "pop":
+			punch = 0.8
+		elif style == "harpoon":
+			punch = 1.05
+		BattleFx.place(host, global_position, fx_kind, direction, style, punch)
 		if fx_kind == "splinter":
-			BattleFx.place(host, global_position, "smoke")
+			BattleFx.place(host, global_position, "flash", direction, style, punch * 0.7)
+			BattleFx.place(host, global_position, "smoke", direction, style, 0.65)

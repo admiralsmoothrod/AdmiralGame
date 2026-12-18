@@ -332,90 +332,172 @@ func _shots_tick() -> void:
 
 func _make_shot(proj: Node) -> Dictionary:
 	var style := str(proj.get("style"))
-	var ball := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	if style == "harpoon":
-		mesh.radius = 0.7
-		mesh.height = 16.0
+	var hostile := not bool(proj.get("from_player"))
+	var root := Node3D.new()
+	add_child(root)
+	var body := MeshInstance3D.new()
+	var trail := MeshInstance3D.new()
+	var body_color := Color(1.0, 0.78, 0.32)
+	var trail_color := Color(1.0, 0.62, 0.18, 0.8)
+	var trail_len := 78.0
+	var trail_thick := 11.0
+	if hostile and style == "cannon":
+		body_color = Color(1.0, 0.42, 0.18)
+		trail_color = Color(1.0, 0.28, 0.1, 0.85)
+	if style == "pop":
+		body_color = Color(1.0, 0.97, 0.82)
+		trail_color = Color(1.0, 0.92, 0.6, 0.85)
+		trail_len = 52.0
+		trail_thick = 6.5
+		var ball := SphereMesh.new()
+		ball.radius = 6.2
+		ball.height = 12.4
+		body.mesh = ball
 	elif style == "ballista":
-		mesh.radius = 0.85
-		mesh.height = 12.0
+		body_color = Color(0.62, 0.4, 0.18)
+		trail_color = Color(0.95, 0.88, 0.62, 0.7)
+		trail_len = 28.0
+		trail_thick = 3.4
+		body.mesh = _shaft_mesh(2.1, 32.0)
+		body.rotation.x = -PI * 0.5
+		_bolt_head(root, Color(0.78, 0.8, 0.82))
+	elif style == "harpoon":
+		body_color = Color(0.9, 0.94, 0.97)
+		trail_color = Color(0.78, 0.82, 0.86, 0.8)
+		trail_len = 70.0
+		trail_thick = 2.4
+		var shaft := QuadMesh.new()
+		shaft.size = Vector2(5.5, 48.0)
+		body.mesh = shaft
+		_barb(root)
 	else:
-		mesh.radius = 4.2
-		mesh.height = 9.0
-	ball.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if style == "cannon":
-		mat.albedo_color = Color(1.0, 0.82, 0.35)
-		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.72, 0.25)
-		mat.emission_energy_multiplier = 2.4
+		var ball := SphereMesh.new()
+		ball.radius = 8.5
+		ball.height = 17.0
+		body.mesh = ball
+	body.material_override = _glow_mat(body_color, 2.2 if style == "cannon" or style == "pop" else 0.4)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(body)
+	if style == "harpoon":
+		var rope := QuadMesh.new()
+		rope.size = Vector2(trail_thick, trail_len)
+		trail.mesh = rope
+		trail.position = Vector3(0, -trail_len * 0.55, 0.1)
 	else:
-		mat.albedo_color = Color(0.95, 0.78, 0.42)
-		mat.emission_enabled = true
-		mat.emission = Color(0.8, 0.5, 0.15)
-		mat.emission_energy_multiplier = 1.2
-	ball.material_override = mat
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ball)
-	var streak := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(2.4, 2.4, 26.0 if style == "cannon" else 16.0)
-	streak.mesh = box
-	var streak_mat := StandardMaterial3D.new()
-	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	streak_mat.albedo_color = Color(1.0, 0.9, 0.55, 0.55)
-	streak_mat.emission_enabled = true
-	streak_mat.emission = Color(1.0, 0.75, 0.3)
-	streak_mat.emission_energy_multiplier = 1.6
-	streak.material_override = streak_mat
-	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(streak)
+		var box := BoxMesh.new()
+		box.size = Vector3(trail_thick, trail_thick, trail_len)
+		trail.mesh = box
+		trail.position = Vector3(0, 0, trail_len * 0.48)
+	trail.material_override = _glow_mat(trail_color, 1.8)
+	trail.name = "Trail"
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(trail)
+	var light := OmniLight3D.new()
+	light.light_color = body_color
+	light.light_energy = 3.5 if style == "ballista" or style == "harpoon" else 8.0
+	light.omni_range = 70.0
+	light.shadow_enabled = false
+	root.add_child(light)
 	var shadow := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 5.5
-	disc.bottom_radius = 5.5
+	disc.top_radius = 6.5
+	disc.bottom_radius = 6.5
 	disc.height = 0.2
 	shadow.mesh = disc
 	var shade := StandardMaterial3D.new()
 	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shade.albedo_color = Color(0.01, 0.02, 0.04, 0.55)
+	shade.albedo_color = Color(0.01, 0.02, 0.04, 0.5)
 	shadow.material_override = shade
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
-	return {"ball": ball, "streak": streak, "shadow": shadow}
+	return {"root": root, "shadow": shadow, "style": style}
+
+func _shaft_mesh(radius: float, length: float) -> CylinderMesh:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 1.15
+	cyl.height = length
+	return cyl
+
+func _bolt_head(root: Node3D, color: Color) -> void:
+	var head := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.1
+	cone.bottom_radius = 3.4
+	cone.height = 7.0
+	head.mesh = cone
+	head.material_override = _glow_mat(color, 0.3)
+	head.rotation.x = -PI * 0.5
+	head.position = Vector3(0, 0, -18.0)
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(head)
+
+func _barb(root: Node3D) -> void:
+	var barb := MeshInstance3D.new()
+	var head := QuadMesh.new()
+	head.size = Vector2(18.0, 5.0)
+	barb.mesh = head
+	barb.material_override = _glow_mat(Color(0.95, 0.97, 1.0), 0.8)
+	barb.position = Vector3(0, 22.0, 0.2)
+	barb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(barb)
+
+func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = Color(color.r, color.g, color.b)
+	mat.emission_energy_multiplier = energy
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 10
+	return mat
 
 func _place_shot(item: Dictionary, proj: Node2D) -> void:
 	var life := float(proj.get("life"))
-	var arc := sin(clampf(life * 3.2, 0.0, PI)) * 42.0
-	var style := str(proj.get("style"))
+	var style := str(item.get("style", proj.get("style")))
+	var arc := sin(clampf(life * 3.2, 0.0, PI)) * 48.0
 	if style == "harpoon":
-		arc *= 0.45
+		arc *= 0.4
 	elif style == "ballista":
-		arc *= 0.7
+		arc *= 0.62
+	elif style == "pop":
+		arc *= 0.85
 	var at: Vector2 = proj.global_position
 	var y := Waves.height_at(at.x, at.y)
-	var ball: MeshInstance3D = item["ball"]
-	var streak: MeshInstance3D = item["streak"]
+	var root: Node3D = item["root"]
 	var shadow: MeshInstance3D = item["shadow"]
-	ball.global_position = Vector3(at.x, y + arc + 2.0, at.y)
-	streak.global_position = ball.global_position
-	shadow.global_position = Vector3(at.x, y + 0.5, at.y)
-	shadow.scale = Vector3(lerpf(0.45, 1.15, clampf(arc / 42.0, 0.0, 1.0)), 1.0, 1.0)
+	root.global_position = Vector3(at.x, y + arc + 3.0, at.y)
+	shadow.global_position = Vector3(at.x, y + 0.45, at.y)
+	var spread := clampf(arc / 48.0, 0.0, 1.0)
+	shadow.scale = Vector3(lerpf(0.55, 1.6, spread), 1.0, lerpf(0.55, 1.6, spread))
 	var dir: Vector2 = proj.direction
 	if dir.length() > 0.01:
-		var aim := ball.global_position + Vector3(dir.x, 0, dir.y)
-		ball.look_at(aim, Vector3.UP)
-		streak.look_at(aim, Vector3.UP)
+		var shot3 := Vector3(dir.x, 0.0, dir.y).normalized()
+		var view := (camera.global_position - root.global_position).normalized()
+		var side := view.cross(shot3)
+		if side.length() < 0.001:
+			side = Vector3.RIGHT
+		side = side.normalized()
+		var along := side.cross(view).normalized()
+		if style == "harpoon":
+			# Quad lies in local XY. Face the camera, and run its length along the shot.
+			root.basis = Basis(side, along, view)
+		elif style == "ballista":
+			root.basis = Basis(side, view, -along)
+		else:
+			root.look_at(root.global_position + shot3, Vector3.UP)
+			var trail := root.get_node_or_null("Trail") as MeshInstance3D
+			if trail and trail.mesh is BoxMesh:
+				var length := (trail.mesh as BoxMesh).size.z
+				trail.global_position = root.global_position - along * length * 0.42
+				trail.global_basis = Basis(side, view, -along)
 
 func _free_shot(item: Dictionary) -> void:
-	if is_instance_valid(item["ball"]):
-		item["ball"].queue_free()
-	if is_instance_valid(item["streak"]):
-		item["streak"].queue_free()
+	if is_instance_valid(item["root"]):
+		item["root"].queue_free()
 	if is_instance_valid(item["shadow"]):
 		item["shadow"].queue_free()
 
@@ -427,13 +509,14 @@ func _fx_tick() -> void:
 	for child in host.get_children():
 		if child is GPUParticles2D and not _bursts.has(child.get_instance_id()):
 			_bursts.append(child.get_instance_id())
-			_burst(child as Node2D, float(child.scale.x))
+			if not child.has_meta("quiet"):
+				_burst(child as Node2D, float(child.scale.x))
 		if not child is BattleFx:
 			continue
 		var id := child.get_instance_id()
 		seen[id] = true
 		if not _fx.has(id):
-			_fx[id] = _make_fx(str(child.kind))
+			_fx[id] = _make_fx(child)
 		_place_fx(_fx[id], child)
 	var gone: Array = []
 	for id in _fx.keys():
@@ -482,56 +565,217 @@ func _burst(at: Node2D, scale_mul: float) -> void:
 			light.queue_free()
 	)
 
-func _make_fx(kind: String) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh: Mesh
-	if kind == "smoke" or kind == "slick" or kind == "splinter":
-		var puff := SphereMesh.new()
-		puff.radius = 5.5 if kind == "smoke" else 4.0
-		puff.height = 11.0 if kind == "smoke" else 8.0
-		mesh = puff
+func _make_fx(src: Node) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var kind := str(src.kind)
+	var style := str(src.get("style"))
+	var power := float(src.get("power")) if "power" in src else 1.0
+	if kind == "flash":
+		_build_flash(root, style, power)
+	elif kind == "smoke":
+		_build_smoke(root, power)
+	elif kind == "splinter":
+		_build_splinter(root, power)
+	elif kind == "splash" or kind == "ram":
+		_build_splash(root, power, kind == "ram")
+		if kind == "ram":
+			_build_splinter(root, power * 0.8)
+	elif kind == "slick":
+		_build_slick(root)
 	else:
-		var ring := TorusMesh.new()
-		ring.inner_radius = 2.4
-		ring.outer_radius = 4.6
-		mesh = ring
+		_build_smoke(root, power)
+	return root
+
+func _build_flash(root: Node3D, style: String, power: float) -> void:
+	var hot := Color(1.0, 0.62, 0.16, 0.95)
+	var core := 26.0 * power
+	var cone_len := 46.0 * power
+	if style == "pop":
+		hot = Color(1.0, 0.96, 0.7, 0.95)
+		core = 16.0 * power
+		cone_len = 28.0 * power
+	elif style == "ballista":
+		hot = Color(0.97, 0.94, 0.8, 0.85)
+		core = 14.0 * power
+		cone_len = 12.0 * power
+	elif style == "harpoon":
+		hot = Color(0.7, 0.9, 1.0, 0.92)
+		core = 16.0 * power
+		cone_len = 30.0 * power
+	elif style == "ram":
+		hot = Color(0.9, 0.96, 1.0, 0.9)
+	var ball := _fx_mesh(SphereMesh.new(), hot, 3.5)
+	(ball.mesh as SphereMesh).radius = core
+	(ball.mesh as SphereMesh).height = core * 2.0
+	root.add_child(ball)
+	var cone := _fx_mesh(CylinderMesh.new(), hot, 2.4)
+	var cyl := cone.mesh as CylinderMesh
+	cyl.top_radius = core * 0.15
+	cyl.bottom_radius = core * 0.55
+	cyl.height = cone_len
+	cone.rotation.x = -PI * 0.5
+	cone.position = Vector3(0, 0, -cone_len * 0.45)
+	root.add_child(cone)
+	if style == "cannon" or style == "pop":
+		var light := OmniLight3D.new()
+		light.light_color = hot
+		light.light_energy = 16.0 * power
+		light.omni_range = 170.0 * power
+		light.shadow_enabled = false
+		light.set_meta("energy", light.light_energy)
+		root.add_child(light)
+
+func _build_smoke(root: Node3D, power: float) -> void:
+	for i in 3:
+		var puff := _fx_mesh(SphereMesh.new(), Color(0.62, 0.6, 0.56, 0.34), 0.0)
+		var mesh := puff.mesh as SphereMesh
+		mesh.radius = (7.0 + float(i) * 2.2) * power
+		mesh.height = mesh.radius * 2.0
+		var ang := float(i) * 2.1
+		puff.position = Vector3(cos(ang) * 3.0, float(i) * 1.5, sin(ang) * 3.0)
+		puff.set_meta("puff", i)
+		root.add_child(puff)
+
+func _build_splinter(root: Node3D, power: float) -> void:
+	for i in 8:
+		var chip := _fx_mesh(BoxMesh.new(), Color(0.72, 0.46, 0.22, 1.0), 0.2)
+		var box := chip.mesh as BoxMesh
+		box.size = Vector3(2.8, 0.8, 8.0) * (0.8 + power * 0.5)
+		var dir := Vector3(cos(float(i) * 0.8), 0.65 + float(i % 3) * 0.25, sin(float(i) * 1.3)).normalized()
+		chip.set_meta("fly", dir)
+		root.add_child(chip)
+	var spark := _fx_mesh(SphereMesh.new(), Color(1.0, 0.82, 0.35, 0.9), 2.5)
+	var glow := spark.mesh as SphereMesh
+	glow.radius = 8.0 * power
+	glow.height = 16.0 * power
+	spark.name = "Spark"
+	root.add_child(spark)
+
+func _build_splash(root: Node3D, power: float, wide: bool) -> void:
+	var ring := _fx_mesh(TorusMesh.new(), Color(0.9, 0.97, 1.0, 0.85), 0.15)
+	var torus := ring.mesh as TorusMesh
+	torus.inner_radius = 6.0
+	torus.outer_radius = 12.0
+	ring.name = "Ring"
+	root.add_child(ring)
+	var column := _fx_mesh(CylinderMesh.new(), Color(0.86, 0.95, 0.98, 0.72), 0.2)
+	var cyl := column.mesh as CylinderMesh
+	cyl.top_radius = 5.0 if not wide else 12.0
+	cyl.bottom_radius = 16.0 if not wide else 28.0
+	cyl.height = 52.0 * power
+	column.name = "Column"
+	column.position = Vector3(0, cyl.height * 0.5, 0)
+	root.add_child(column)
+	for i in 6:
+		var drop := _fx_mesh(SphereMesh.new(), Color(0.92, 0.98, 1.0, 0.8), 0.1)
+		var mesh := drop.mesh as SphereMesh
+		mesh.radius = 3.6
+		mesh.height = 7.2
+		var ang := float(i) / 6.0 * TAU
+		drop.set_meta("fly", Vector3(cos(ang), 1.0, sin(ang)).normalized())
+		drop.name = "Drop"
+		root.add_child(drop)
+
+func _build_slick(root: Node3D) -> void:
+	var disc := _fx_mesh(CylinderMesh.new(), Color(0.03, 0.04, 0.05, 0.45), 0.0)
+	var cyl := disc.mesh as CylinderMesh
+	cyl.top_radius = 8.0
+	cyl.bottom_radius = 8.0
+	cyl.height = 0.4
+	disc.name = "Slick"
+	root.add_child(disc)
+
+func _fx_mesh(mesh: Mesh, color: Color, energy: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(0.9, 0.96, 0.98, 0.7)
+	var mat := _glow_mat(color, energy)
 	node.material_override = mat
+	node.set_meta("tint", color)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
 	return node
 
-func _place_fx(node: MeshInstance3D, src: Node2D) -> void:
+func _place_fx(root: Node3D, src: Node2D) -> void:
 	var kind := str(src.kind)
 	var t := clampf(float(src.age) / maxf(float(src.life), 0.01), 0.0, 1.0)
 	var at: Vector2 = src.global_position
 	var y := Waves.height_at(at.x, at.y)
-	var mat := node.material_override as StandardMaterial3D
-	if kind == "splash":
-		node.global_position = Vector3(at.x, y + 1.2, at.y)
-		node.scale = Vector3.ONE * lerpf(0.8, 6.5, t)
-		if mat:
-			mat.albedo_color = Color(0.92, 0.97, 0.99, (1.0 - t) * 0.9)
+	var power := float(src.get("power")) if "power" in src else 1.0
+	root.global_position = Vector3(at.x, y + 0.6, at.y)
+	root.scale = Vector3.ONE
+	if kind == "flash":
+		var dir: Vector2 = src.dir if "dir" in src else Vector2.UP
+		if dir.length() > 0.05:
+			root.look_at(root.global_position + Vector3(dir.x, 0.15, dir.y), Vector3.UP)
+		var punch := lerpf(1.0, 1.45, clampf(t * 2.4, 0.0, 1.0))
+		root.scale = Vector3.ONE * punch
+		_fade_fx(root, clampf(1.15 - t * 1.25, 0.0, 1.0))
 	elif kind == "smoke":
-		node.global_position = Vector3(at.x, y + lerpf(4.0, 28.0, t), at.y)
-		node.scale = Vector3.ONE * lerpf(1.1, 4.8, t)
-		if mat:
-			mat.albedo_color = Color(0.62, 0.6, 0.56, (1.0 - t) * 0.55)
+		root.global_position.y = y + lerpf(3.0, 22.0, t)
+		root.scale = Vector3.ONE * lerpf(0.85, 2.4, t)
+		_fade_fx(root, (1.0 - t) * 0.8)
 	elif kind == "splinter":
-		node.global_position = Vector3(at.x, y + lerpf(2.0, 12.0, t), at.y)
-		node.scale = Vector3.ONE * lerpf(0.8, 3.4, t)
-		if mat:
-			mat.albedo_color = Color(0.78, 0.5, 0.22, 1.0 - t)
+		_fly_bits(root, t, 26.0 * power)
+		_fade_fx(root, 1.0 - t)
+	elif kind == "splash" or kind == "ram":
+		_place_splash(root, t, power, kind == "ram")
 	else:
-		node.global_position = Vector3(at.x, y + 0.3, at.y)
-		node.scale = Vector3(lerpf(1.0, 4.0, t), 0.15, lerpf(0.6, 2.2, t))
-		if mat:
-			mat.albedo_color = Color(0.03, 0.04, 0.05, (1.0 - t) * 0.5)
+		var slick := root.get_node_or_null("Slick") as MeshInstance3D
+		if slick:
+			slick.scale = Vector3(lerpf(1.0, 4.2, t), 1.0, lerpf(0.7, 2.4, t))
+			_tint_mesh(slick, Color(0.03, 0.04, 0.05, (1.0 - t) * 0.5))
+
+func _place_splash(root: Node3D, t: float, power: float, wide: bool) -> void:
+	var ring := root.get_node_or_null("Ring") as MeshInstance3D
+	if ring:
+		var grow := lerpf(1.4, 9.0 * power, t)
+		if wide:
+			grow *= 1.35
+		ring.scale = Vector3(grow, 1.0, grow)
+		_tint_mesh(ring, Color(0.9, 0.97, 1.0, (1.0 - t) * 0.8))
+	var column := root.get_node_or_null("Column") as MeshInstance3D
+	if column:
+		var rise := sin(clampf(t, 0.0, 1.0) * PI)
+		column.scale = Vector3(lerpf(1.0, 0.45, t), rise, lerpf(1.0, 0.45, t))
+		column.position.y = 24.0 * power * rise
+		_tint_mesh(column, Color(0.88, 0.96, 1.0, rise * 0.75))
+	for child in root.get_children():
+		if child is MeshInstance3D and child.name == "Drop":
+			var fly: Vector3 = child.get_meta("fly", Vector3.UP)
+			var hop := sin(clampf(t, 0.0, 1.0) * PI)
+			child.position = Vector3(fly.x * t * 36.0 * power, hop * 42.0 * power, fly.z * t * 36.0 * power)
+			_tint_mesh(child, Color(0.92, 0.98, 1.0, (1.0 - t) * 0.85))
+		elif child is MeshInstance3D and child.has_meta("fly"):
+			var chip_dir: Vector3 = child.get_meta("fly")
+			child.position = chip_dir * t * 22.0 * power
+			child.rotation.y = t * 6.0
+			_tint_mesh(child, Color(0.72, 0.46, 0.22, 1.0 - t))
+		elif child is MeshInstance3D and child.name == "Spark":
+			child.scale = Vector3.ONE * lerpf(1.3, 0.15, t)
+			_tint_mesh(child, Color(1.0, 0.82, 0.35, (1.0 - t) * 0.9))
+
+func _fly_bits(root: Node3D, t: float, reach: float) -> void:
+	for child in root.get_children():
+		if child is MeshInstance3D and child.has_meta("fly"):
+			var fly: Vector3 = child.get_meta("fly")
+			child.position = fly * t * reach
+			child.rotation.y = t * 7.0
+		elif child is MeshInstance3D and child.name == "Spark":
+			child.scale = Vector3.ONE * lerpf(1.4, 0.2, t)
+
+func _fade_fx(root: Node3D, alpha: float) -> void:
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			var tint: Color = child.get_meta("tint", Color.WHITE)
+			_tint_mesh(child, Color(tint.r, tint.g, tint.b, tint.a * alpha))
+		elif child is OmniLight3D:
+			child.light_energy = float(child.get_meta("energy", 8.0)) * alpha
+
+func _tint_mesh(node: MeshInstance3D, color: Color) -> void:
+	var mat := node.material_override as StandardMaterial3D
+	if mat:
+		mat.albedo_color = color
+		mat.emission = Color(color.r, color.g, color.b)
 
 func _hide_flat_particles() -> void:
 	var host := get_tree().get_first_node_in_group("entities")

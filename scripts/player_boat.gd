@@ -176,6 +176,12 @@ func _touch_enemies() -> void:
 			boarded[ship] = true
 			ship.take_damage(2)
 			var game := get_tree().get_first_node_in_group("game")
+			var bow := Vector2.from_angle(global_rotation - PI * 0.5)
+			set_meta("recoil_dir", -bow)
+			set_meta("recoil", 1.0)
+			BattleFx.place(_entities(), to_global(Vector2(0, -length_stern())), "ram", bow, "ram", 1.45)
+			if game and game.has_method("shake"):
+				game.shake(11.0)
 			if game and game.has_method("toast"):
 				game.toast("Boarding party away")
 		take_damage(int(ship.get_contact_damage()))
@@ -191,6 +197,8 @@ func _fire_volley() -> void:
 		return
 	var fired := false
 	var slowest := 0.4
+	var kick := Vector2.ZERO
+	var shake_amt := 0.0
 	for i in hull.mounts.size():
 		if i >= hull.weapons.size() or mount_cooldown[i] > 0.0:
 			continue
@@ -205,27 +213,40 @@ func _fire_volley() -> void:
 		proj.setup(dir, true, weapon.damage)
 		proj.speed = weapon.shot_speed
 		proj.snare_time = weapon.snare_time
-		if weapon.kind == "ballista":
+		var style := _shot_style(weapon)
+		if style == "ballista":
 			proj.style = "ballista"
 			proj.tint = Color(0.75, 0.55, 0.3)
-		elif weapon.kind == "harpoon":
+		elif style == "harpoon":
 			proj.style = "harpoon"
 			proj.tint = Color(0.85, 0.9, 0.95)
+		elif style == "pop":
+			proj.style = "pop"
+			proj.tint = Color(1.0, 0.96, 0.75)
 		else:
 			proj.style = "cannon"
 		ammo -= 1
-		proj.global_position = to_global(mount.local_position)
+		var muzzle_at := to_global(mount.local_position)
+		proj.global_position = muzzle_at
 		proj.global_rotation = dir.angle() + PI * 0.5
 		_entities().add_child(proj)
+		_shot_fx(muzzle_at, dir, style)
+		shake_amt = maxf(shake_amt, _shot_shake(style))
 		mount_cooldown[i] = weapon.reload
 		slowest = maxf(slowest, weapon.reload)
 		fired = true
+		kick += -dir
 	if not fired:
 		return
+	if kick.length() > 0.01:
+		set_meta("recoil_dir", kick.normalized())
+		set_meta("recoil", 1.0)
 	_muzzle_flash()
 	fire_cooldown = slowest
 	can_fire = false
 	var game := get_tree().get_first_node_in_group("game")
+	if game and game.has_method("shake"):
+		game.shake(shake_amt)
 	if game and game.has_method("play_sfx"):
 		game.play_sfx("shoot")
 
@@ -241,16 +262,50 @@ func _muzzle_flash() -> void:
 	var flash := muzzle_flash_scene.instantiate()
 	flash.global_position = _bow_point()
 	flash.global_rotation = global_rotation
+	flash.set_meta("quiet", true)
 	_entities().add_child(flash)
 	flash.restart()
 	flash.emitting = true
-	var host := _entities()
-	if host:
-		BattleFx.place(host, flash.global_position, "smoke")
 	get_tree().create_timer(0.22).timeout.connect(func() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()
 	)
+
+func _shot_style(weapon: ShipWeapon) -> String:
+	if weapon.kind == "ballista":
+		return "ballista"
+	if weapon.kind == "harpoon":
+		return "harpoon"
+	if str(weapon.weapon_id) == "pop_gun":
+		return "pop"
+	return "cannon"
+
+func _shot_shake(style: String) -> float:
+	if style == "cannon":
+		return 9.0
+	if style == "harpoon":
+		return 6.5
+	if style == "pop":
+		return 5.5
+	return 4.0
+
+func _shot_fx(at: Vector2, dir: Vector2, style: String) -> void:
+	var host := _entities()
+	if host == null:
+		return
+	var punch := 1.15
+	if style == "pop":
+		punch = 0.72
+	elif style == "ballista":
+		punch = 0.62
+	elif style == "harpoon":
+		punch = 0.9
+	BattleFx.place(host, at, "flash", dir, style, punch)
+	if style == "ballista":
+		BattleFx.place(host, at + dir * 10.0, "smoke", dir, style, 0.35)
+	else:
+		BattleFx.place(host, at + dir * 16.0, "smoke", dir, style, 0.7)
+		BattleFx.place(host, at + dir * 30.0, "smoke", dir, style, 0.4)
 
 func _bow_point() -> Vector2:
 	if hull == null or hull.mounts.is_empty():
