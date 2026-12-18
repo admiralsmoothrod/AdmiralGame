@@ -109,13 +109,12 @@ func _ocean() -> void:
 	add_child(water)
 	var q := clampi(VisualSettings.quality, 0, 2)
 	water.map_size = 128 if q == 0 else (512 if q == 2 else 256)
-	# The high clipmap's fine square runs to about local 96. Scale it so
-	# that square covers the farthest zoom. Coarser rings stay off-screen.
-	water.mesh_quality = 1
 	water.updates_per_second = 20.0 if q == 0 else (40.0 if q == 2 else 30.0)
 	water.displacement_updates_per_second = 8 if q == 0 else 12
-	var scale := 860.0 / 90.0
-	water.scale = Vector3(scale, 1.0, scale)
+	# The clipmap is nested squares. Scaling it up made those squares larger
+	# on screen. A single even grid has no block edge.
+	water.scale = Vector3.ONE
+	water.mesh = _sea_mesh(q)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.water_color = Color(0.015, 0.07, 0.09)
 	water.foam_color = Color(0.93, 0.95, 0.92)
@@ -125,6 +124,18 @@ func _ocean() -> void:
 
 func _sea_span() -> float:
 	return 2200.0
+
+func _sea_mesh(q: int) -> PlaneMesh:
+	var span := _sea_span()
+	# About 2 metres between vertices on the default. Coarser than that
+	# aliases the wave map into a cell pattern.
+	var subdiv := 640 if q == 0 else (1200 if q == 2 else 1000)
+	var plane := PlaneMesh.new()
+	plane.orientation = PlaneMesh.FACE_Y
+	plane.size = Vector2(span, span)
+	plane.subdivide_width = subdiv
+	plane.subdivide_depth = subdiv
+	return plane
 
 func _cascades(q: int) -> Array[WaveCascadeParameters]:
 	# Tile length, displacement, swell, detail. Tiles stay larger than the
