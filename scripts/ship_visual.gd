@@ -6,15 +6,15 @@ extends Node3D
 const Waves = preload("res://scripts/ocean_waves.gd")
 
 const PROFILES := {
-	"cutter": {"bow": 0.24, "stern": 0.16, "deck": 1.0, "keel": 1.0, "masts": [0.04], "sail": 0.95, "castle": 0.0, "ram": 0.0, "rake": 0.08},
-	"skiff": {"bow": 0.12, "stern": 0.06, "deck": 0.82, "keel": 0.65, "masts": [0.0], "sail": 0.62, "castle": 0.0, "ram": 0.0, "rake": 0.02},
-	"galley": {"bow": 0.36, "stern": 0.1, "deck": 0.7, "keel": 0.55, "masts": [-0.02], "sail": 0.7, "castle": 0.0, "ram": 1.0, "rake": 0.0},
-	"harpooner": {"bow": 0.3, "stern": 0.14, "deck": 0.95, "keel": 0.9, "masts": [0.1], "sail": 0.78, "castle": 0.0, "ram": 0.0, "rake": 0.12},
-	"sloop": {"bow": 0.28, "stern": 0.18, "deck": 1.05, "keel": 1.15, "masts": [-0.16, 0.2], "sail": 1.2, "castle": 0.0, "ram": 0.0, "rake": 0.16},
-	"enemy_chaser": {"bow": 0.32, "stern": 0.2, "deck": 0.78, "keel": 0.85, "masts": [-0.1], "sail": 1.08, "castle": 0.0, "ram": 0.0, "rake": 0.2},
-	"enemy_gunner": {"bow": 0.14, "stern": 0.1, "deck": 1.15, "keel": 0.9, "masts": [-0.04, 0.18], "sail": 0.82, "castle": 0.2, "ram": 0.0, "rake": 0.04},
-	"enemy_tank": {"bow": 0.08, "stern": 0.06, "deck": 1.5, "keel": 0.7, "masts": [0.02], "sail": 0.55, "castle": 0.35, "ram": 0.0, "rake": 0.0},
-	"enemy_boss": {"bow": 0.18, "stern": 0.08, "deck": 1.35, "keel": 0.85, "masts": [-0.2, 0.0, 0.22], "sail": 1.0, "castle": 0.55, "ram": 0.7, "rake": 0.06},
+	"cutter": {"bow": 0.22, "stern": 0.2, "deck": 1.0, "keel": 1.0, "masts": [0.02], "sail": 0.9, "castle": 0.0, "ram": 0.0, "rake": 0.06, "transom": 0.28, "beam_at": 0.46, "sail_color": Color(0.93, 0.9, 0.8), "trim": Color(0.08, 0.08, 0.09), "lateen": false, "jib": false},
+	"skiff": {"bow": 0.1, "stern": 0.08, "deck": 0.7, "keel": 0.5, "masts": [0.18], "sail": 0.38, "castle": 0.0, "ram": 0.0, "rake": 0.0, "transom": 0.78, "beam_at": 0.48, "sail_color": Color(0.82, 0.78, 0.66), "trim": Color(0.15, 0.32, 0.22), "lateen": false, "jib": false},
+	"galley": {"bow": 0.46, "stern": 0.12, "deck": 0.62, "keel": 0.45, "masts": [0.08], "sail": 0.42, "castle": 0.0, "ram": 1.0, "rake": 0.0, "transom": 0.22, "beam_at": 0.58, "sail_color": Color(0.55, 0.16, 0.14), "trim": Color(0.62, 0.42, 0.16), "lateen": true, "jib": false},
+	"harpooner": {"bow": 0.16, "stern": 0.18, "deck": 1.05, "keel": 0.85, "masts": [0.16], "sail": 0.7, "castle": 0.0, "ram": 0.0, "rake": 0.04, "transom": 0.46, "beam_at": 0.32, "sail_color": Color(0.72, 0.7, 0.64), "trim": Color(0.85, 0.86, 0.82), "lateen": false, "jib": false},
+	"sloop": {"bow": 0.34, "stern": 0.26, "deck": 0.95, "keel": 1.2, "masts": [-0.08], "sail": 1.25, "castle": 0.0, "ram": 0.0, "rake": 0.2, "transom": 0.12, "beam_at": 0.5, "sail_color": Color(0.9, 0.93, 0.96), "trim": Color(0.12, 0.22, 0.42), "lateen": false, "jib": true},
+	"enemy_chaser": {"bow": 0.4, "stern": 0.22, "deck": 0.72, "keel": 0.8, "masts": [-0.06], "sail": 1.15, "castle": 0.0, "ram": 0.0, "rake": 0.22, "transom": 0.08, "beam_at": 0.42, "sail_color": Color(0.12, 0.12, 0.13), "trim": Color(0.62, 0.12, 0.1), "lateen": true, "jib": false},
+	"enemy_gunner": {"bow": 0.16, "stern": 0.14, "deck": 1.2, "keel": 0.95, "masts": [-0.12, 0.2], "sail": 0.75, "castle": 0.45, "ram": 0.0, "rake": 0.02, "transom": 0.55, "beam_at": 0.5, "sail_color": Color(0.78, 0.8, 0.7), "trim": Color(0.2, 0.28, 0.16), "lateen": false, "jib": false},
+	"enemy_tank": {"bow": 0.08, "stern": 0.06, "deck": 1.45, "keel": 0.6, "masts": [0.04], "sail": 0.4, "castle": 0.7, "ram": 0.0, "rake": 0.0, "transom": 0.88, "beam_at": 0.5, "sail_color": Color(0.45, 0.4, 0.32), "trim": Color(0.35, 0.36, 0.38), "lateen": false, "jib": false},
+	"enemy_boss": {"bow": 0.2, "stern": 0.1, "deck": 1.25, "keel": 0.9, "masts": [-0.22, 0.02, 0.24], "sail": 1.05, "castle": 0.85, "ram": 0.85, "rake": 0.04, "transom": 0.4, "beam_at": 0.48, "sail_color": Color(0.45, 0.08, 0.1), "trim": Color(0.72, 0.58, 0.22), "lateen": false, "jib": false},
 }
 
 var body: Node2D
@@ -77,11 +77,12 @@ func _build() -> void:
 	deck.material_override = deck_mat
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(deck)
-	_rails()
+	_stripe()
 	_contact_shadow()
 	_masts()
 	_weapons()
 	_oars()
+	_fittings()
 	_status()
 	if float(_spec["ram"]) > 0.0:
 		_ram()
@@ -116,10 +117,13 @@ func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	return mat
 
 func _half(t: float) -> float:
-	var bow := smoothstep(0.0, float(_spec["bow"]), t)
-	var stern := smoothstep(0.0, float(_spec["stern"]), 1.0 - t)
-	var belly := sin(clampf(t, 0.0, 1.0) * PI)
-	return bow * stern * lerpf(0.62, 1.0, belly)
+	var bow := smoothstep(0.0, maxf(float(_spec["bow"]), 0.05), t)
+	var stern := smoothstep(0.0, maxf(float(_spec["stern"]), 0.05), 1.0 - t)
+	var transom := float(_spec.get("transom", 0.0))
+	stern = maxf(stern, transom * (1.0 - t))
+	var at := float(_spec.get("beam_at", 0.5))
+	var belly := exp(-pow((t - at) / 0.32, 2.0))
+	return clampf(bow * maxf(stern, 0.04) * lerpf(0.35, 1.0, belly), 0.03, 1.05)
 
 func _deck_y(t: float) -> float:
 	var sheer := lerpf(0.85, 1.15, sin(t * PI))
@@ -150,12 +154,12 @@ func _section(t: float) -> PackedVector3Array:
 func _hull_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 18
+	var rings := 24
 	var prev := _section(0.0)
 	for i in range(1, rings):
 		var t := float(i) / float(rings - 1)
 		var ring := _section(t)
-		var seam := 0.78 if i % 2 == 0 else 1.0
+		var seam := 0.82 if i % 2 == 0 else 1.0
 		for j in prev.size() - 1:
 			var a: Vector3 = prev[j]
 			var b: Vector3 = prev[j + 1]
@@ -195,23 +199,39 @@ func _deck_mesh() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func _rails() -> void:
-	var mat := _mat(wood.darkened(0.28), 0.55)
+func _stripe() -> void:
+	var trim: Color = _spec["trim"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 20
 	for side_v in [-1.0, 1.0]:
 		var side := float(side_v)
-		var rail := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.15, 1.35, length * 0.72)
-		rail.mesh = box
-		rail.material_override = mat
-		var x := beam * 0.46 * side
-		rail.position = Vector3(x, _deck_y(0.5) + 0.7, length * 0.02)
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(rail)
+		for i in steps:
+			var t0 := float(i) / float(steps)
+			var t1 := float(i + 1) / float(steps)
+			var z0 := lerpf(-length * 0.5, length * 0.5, t0)
+			var z1 := lerpf(-length * 0.5, length * 0.5, t1)
+			var x0 := side * beam * 0.5 * _half(t0)
+			var x1 := side * beam * 0.5 * _half(t1)
+			var y0 := _deck_y(t0) + 0.35
+			var y1 := _deck_y(t1) + 0.35
+			var o0 := x0 + side * 1.1
+			var o1 := x1 + side * 1.1
+			_tri(st, Vector3(x0, y0, z0), Vector3(o0, y0, z0), Vector3(x1, y1, z1), 1.0)
+			_tri(st, Vector3(o0, y0, z0), Vector3(o1, y1, z1), Vector3(x1, y1, z1), 1.0)
+	var band := MeshInstance3D.new()
+	band.mesh = st.commit()
+	var saved := wood
+	wood = trim
+	band.material_override = _mat(trim, 0.45)
+	wood = saved
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(band)
 
 func _masts() -> void:
 	var masts: Array = _spec["masts"]
-	var sail_mat := _mat(Color(0.93, 0.91, 0.82), 0.88)
+	var sail_color: Color = _spec["sail_color"]
+	var sail_mat := _mat(sail_color, 0.88)
 	sail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sail_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	sail_mat.emission_enabled = true
@@ -252,11 +272,15 @@ func _masts() -> void:
 		sail.mesh = _sail_mesh(yard_w * 0.9, length * (0.42 if index == 0 else 0.3))
 		sail.material_override = sail_mat
 		sail.position = Vector3(0, foot + mast_h * 0.7, z)
+		if bool(_spec.get("lateen", false)):
+			sail.set_meta("yaw", 0.55)
 		sail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(sail)
 		sail_nodes.append(sail)
 		_stay(Vector3(0, foot + mast_h, z), Vector3(-beam * 0.42, foot, z + length * 0.12), spar)
 		_stay(Vector3(0, foot + mast_h, z), Vector3(beam * 0.42, foot, z + length * 0.12), spar)
+	if bool(_spec.get("jib", false)):
+		_jib(sail_mat, spar)
 
 func _sail_mesh(width: float, height: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -287,6 +311,26 @@ func _sail_point(u: float, v: float, width: float, depth: float) -> Vector3:
 	var z := (v - 0.55) * depth
 	var arch := sin(u * PI) * sin(clampf(v, 0.0, 1.0) * PI) * minf(width, depth) * 0.18
 	return Vector3(x, arch, z)
+
+func _jib(sail_mat: Material, spar: Material) -> void:
+	var sprit := MeshInstance3D.new()
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.22
+	pole.bottom_radius = 0.35
+	pole.height = length * 0.28
+	sprit.mesh = pole
+	sprit.material_override = spar
+	sprit.rotation.x = PI * 0.5
+	sprit.position = Vector3(0, _deck_y(0.08) + 0.4, -length * 0.5 - pole.height * 0.35)
+	add_child(sprit)
+	var jib := MeshInstance3D.new()
+	jib.mesh = _sail_mesh(beam * 0.7, length * 0.32)
+	jib.material_override = sail_mat
+	jib.position = Vector3(0, _deck_y(0.12) + length * 0.16, -length * 0.42)
+	jib.set_meta("yaw", 0.0)
+	jib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(jib)
+	sail_nodes.append(jib)
 
 func _stay(a: Vector3, b: Vector3, mat: Material) -> void:
 	var span := b - a
@@ -324,53 +368,78 @@ func _weapons() -> void:
 		if kind == "ram" or kind == "none" or kind == "":
 			continue
 		var local: Vector2 = mount.local_position
-		var gun := MeshInstance3D.new()
-		gun.mesh = _gun_mesh(kind)
-		gun.material_override = _mat(Color(0.12, 0.12, 0.13) if kind != "ballista" else Color(0.35, 0.24, 0.12), 0.45)
-		gun.position = Vector3(local.x, _deck_y(0.35) + 0.8, local.y)
+		var rig := Node3D.new()
+		rig.position = Vector3(local.x, _deck_y(0.4) + 0.5, local.y)
 		if absf(local.x) > 6.0:
-			gun.rotation.z = -PI * 0.5 * signf(local.x)
-		else:
-			gun.rotation.x = -PI * 0.5
-		gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(gun)
+			rig.rotation.y = PI * 0.5 * signf(local.x)
+		_dress_weapon(rig, kind)
+		add_child(rig)
 
-func _gun_mesh(kind: String) -> Mesh:
+func _dress_weapon(rig: Node3D, kind: String) -> void:
 	if kind == "ballista":
-		var box := BoxMesh.new()
-		box.size = Vector3(beam * 0.28, 0.7, 3.2)
-		return box
+		_add_box(rig, Vector3(2.2, 0.7, beam * 0.62), Vector3(0, 0.45, 0), Color(0.4, 0.26, 0.14))
+		_add_box(rig, Vector3(0.7, 0.55, beam * 0.5), Vector3(-beam * 0.22, 1.0, -beam * 0.08), Color(0.32, 0.2, 0.1))
+		_add_box(rig, Vector3(0.7, 0.55, beam * 0.5), Vector3(beam * 0.22, 1.0, -beam * 0.08), Color(0.32, 0.2, 0.1))
+		_add_box(rig, Vector3(beam * 0.62, 0.28, 0.28), Vector3(0, 1.15, beam * 0.08), Color(0.55, 0.5, 0.4))
+		return
 	if kind == "harpoon":
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.22
-		cyl.bottom_radius = 0.35
-		cyl.height = beam * 0.7
-		return cyl
-	var barrel := CylinderMesh.new()
-	barrel.top_radius = 0.55
-	barrel.bottom_radius = 0.7
-	barrel.height = beam * 0.45
-	return barrel
+		_add_cyl(rig, 0.28, 0.42, length * 0.42, Vector3(0, 0.7, -length * 0.12), Color(0.16, 0.17, 0.18), true)
+		_add_cyl(rig, 0.9, 0.9, 0.7, Vector3(0, 0.55, length * 0.02), Color(0.22, 0.18, 0.14), false)
+		_add_box(rig, Vector3(0.7, 0.35, 1.4), Vector3(0, 0.95, -length * 0.28), Color(0.7, 0.72, 0.74))
+		return
+	_add_box(rig, Vector3(beam * 0.28, 0.55, beam * 0.42), Vector3(0, 0.35, 0), Color(0.34, 0.22, 0.12))
+	_add_cyl(rig, 0.55, 0.7, beam * 0.5, Vector3(0, 0.85, -beam * 0.12), Color(0.14, 0.14, 0.15), true)
+
+func _add_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	node.mesh = box
+	node.material_override = _mat(color, 0.55)
+	node.position = at
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(node)
+
+func _add_cyl(parent: Node3D, radius_top: float, radius_bottom: float, height: float, at: Vector3, color: Color, along_z: bool) -> void:
+	var node := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius_top
+	cyl.bottom_radius = radius_bottom
+	cyl.height = height
+	node.mesh = cyl
+	node.material_override = _mat(color, 0.4)
+	node.position = at
+	if along_z:
+		node.rotation.x = -PI * 0.5
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(node)
 
 func _oars() -> void:
 	if not oared:
 		return
 	var mat := _mat(wood.darkened(0.15), 0.7)
-	for i in 5:
-		var t := 0.28 + float(i) / 5.0 * 0.5
+	for i in 7:
+		var t := 0.22 + float(i) / 7.0 * 0.62
 		var z := lerpf(-length * 0.5, length * 0.5, t)
-		var x := beam * 0.5 * _half(t) * 0.85
+		var x := beam * 0.5 * _half(t)
 		var y := _deck_y(t)
 		for side_v in [-1.0, 1.0]:
 			var side := float(side_v)
 			var pivot := Node3D.new()
 			pivot.position = Vector3(x * side, y, z)
+			var loom := MeshInstance3D.new()
+			var shaft := BoxMesh.new()
+			shaft.size = Vector3(beam * 0.85, 0.28, 0.35)
+			loom.mesh = shaft
+			loom.material_override = mat
+			loom.position = Vector3(side * beam * 0.42, 0, 0)
+			pivot.add_child(loom)
 			var blade := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(beam * 0.55, 0.35, 0.9)
-			blade.mesh = box
-			blade.material_override = mat
-			blade.position = Vector3(side * beam * 0.28, 0, 0)
+			var oar := BoxMesh.new()
+			oar.size = Vector3(beam * 0.28, 0.18, 1.6)
+			blade.mesh = oar
+			blade.material_override = _mat(wood.lightened(0.15), 0.6)
+			blade.position = Vector3(side * beam * 0.9, -0.15, 0)
 			pivot.add_child(blade)
 			add_child(pivot)
 			oar_pivots.append(pivot)
@@ -382,7 +451,7 @@ func _ram() -> void:
 	cyl.bottom_radius = 1.3
 	cyl.height = length * 0.16
 	ram.mesh = cyl
-	ram.material_override = _mat(wood.darkened(0.2), 0.5)
+	ram.material_override = _mat(Color(0.62, 0.45, 0.18), 0.35)
 	ram.rotation.x = PI * 0.5
 	ram.position = Vector3(0, _deck_y(0.05) * 0.4, -length * 0.5 - cyl.height * 0.35)
 	add_child(ram)
@@ -396,6 +465,56 @@ func _castle() -> void:
 	box.position = Vector3(0, _deck_y(0.9) + mesh.size.y * 0.4, length * 0.32)
 	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(box)
+
+func _fittings() -> void:
+	var deck_y := _deck_y(0.5) + 0.4
+	match profile_id:
+		"cutter":
+			_add_world_box(Vector3(beam * 0.32, 1.6, length * 0.16), Vector3(0, deck_y, length * 0.08), wood.darkened(0.1))
+		"skiff":
+			_add_world_box(Vector3(beam * 0.7, 0.35, length * 0.12), Vector3(0, deck_y, length * 0.28), wood.lightened(0.08))
+		"galley":
+			for i in 6:
+				var z := lerpf(-length * 0.28, length * 0.32, float(i) / 5.0)
+				_add_world_box(Vector3(beam * 0.7, 0.28, 0.7), Vector3(0, _deck_y(0.5), z), wood.darkened(0.05))
+		"harpooner":
+			_add_world_cyl(1.6, 1.1, Vector3(beam * 0.12, deck_y + 0.8, length * 0.12), Color(0.12, 0.12, 0.13))
+			_add_world_box(Vector3(0.4, 0.3, length * 0.35), Vector3(-beam * 0.22, deck_y, 0), Color(0.55, 0.56, 0.58))
+		"sloop":
+			_add_world_box(Vector3(beam * 0.36, 1.8, length * 0.18), Vector3(0, deck_y, length * 0.16), wood.darkened(0.12))
+		"enemy_gunner", "enemy_tank", "enemy_boss":
+			for i in 4:
+				var z := lerpf(-length * 0.2, length * 0.28, float(i) / 3.0)
+				for side_v in [-1.0, 1.0]:
+					var side: float = side_v
+					var x: float = side * beam * 0.42
+					_add_world_cyl(0.45, beam * 0.22, Vector3(x, _deck_y(0.5) + 0.6, z), Color(0.1, 0.1, 0.11), true, side)
+		"enemy_chaser":
+			_add_world_box(Vector3(beam * 0.2, 0.4, length * 0.5), Vector3(0, deck_y, 0), Color(0.08, 0.08, 0.08))
+
+func _add_world_box(size: Vector3, at: Vector3, color: Color) -> void:
+	var node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	node.mesh = box
+	node.material_override = _mat(color, 0.6)
+	node.position = at
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(node)
+
+func _add_world_cyl(radius: float, height: float, at: Vector3, color: Color, outward: bool = false, side: float = 1.0) -> void:
+	var node := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = height
+	node.mesh = cyl
+	node.material_override = _mat(color, 0.4)
+	node.position = at
+	if outward:
+		node.rotation.z = -PI * 0.5 * side
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(node)
 
 func _status() -> void:
 	if not body.is_in_group("enemy"):
@@ -496,7 +615,7 @@ func _cloth(sail: float, heading: Vector2) -> void:
 	var flap := sin(Waves.time * (7.0 if luff else 1.6)) * (0.45 if luff else 0.05)
 	for sail_node in sail_nodes:
 		sail_node.scale = Vector3(fill, 1.0, 1.0)
-		sail_node.rotation.y = flap
+		sail_node.rotation.y = flap + float(sail_node.get_meta("yaw", 0.0))
 
 func _row(speed: float, sail: float) -> void:
 	if oar_pivots.is_empty():
