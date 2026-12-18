@@ -530,7 +530,7 @@ func _build_ui() -> void:
 	sail.name = "TitleSail"
 	sail.pressed.connect(_open_admiralty)
 	title_box.add_child(sail)
-	var help := _label("W and S set the sail.  A and D steer.  Space fires.\nArrows do the same.  Esc or Start pauses.  F3 shows keys.", 18)
+	var help := _label("W and S set the sail.  A and D steer.  Space fires.\nArrows do the same.  Mouse wheel or + and - zoom.  Esc pauses.  F3 shows keys.", 18)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(help)
 	_title_best = best

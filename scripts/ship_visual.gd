@@ -78,6 +78,7 @@ func _build() -> void:
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(deck)
 	_rails()
+	_contact_shadow()
 	_masts()
 	_weapons()
 	_oars()
@@ -86,6 +87,25 @@ func _build() -> void:
 		_ram()
 	if float(_spec["castle"]) > 0.0:
 		_castle()
+
+func _contact_shadow() -> void:
+	var shade := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.25
+	shade.mesh = disc
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.02, 0.05, 0.07, 0.38)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	shade.material_override = mat
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.position = Vector3(0.0, 0.2, 0.0)
+	shade.scale = Vector3(beam * 0.55, 1.0, length * 0.38)
+	add_child(shade)
 
 func _mat(color: Color, rough: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

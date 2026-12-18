@@ -29,9 +29,7 @@ static func cloud_coverage() -> float:
 	return 0.34 if quality == 0 else 0.5
 
 static func ocean_size() -> float:
-	# Covers the top-down view. A wider mesh with a coarse grid
-	# showed up as squares through the shallow water.
-	return 1400.0
+	return 2200.0
 
 static func ocean_subdiv() -> int:
 	match clampi(quality, 0, 2):
@@ -45,11 +43,11 @@ static func ocean_subdiv() -> int:
 static func bed_subdiv() -> int:
 	match clampi(quality, 0, 2):
 		0:
-			return 180
+			return 240
 		2:
-			return 560
+			return 500
 		_:
-			return 360
+			return 400
 
 static func wave_count() -> int:
 	match clampi(quality, 0, 2):

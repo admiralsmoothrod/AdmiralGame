@@ -18,6 +18,14 @@ var _shots: Dictionary = {}
 var _fx: Dictionary = {}
 var _bursts: Array = []
 var camera_scale := 1.0
+# 1.5 times the old 720 / 306 stand-off. Same 23° tilt, half again as much sea.
+const CAM_HEIGHT := 1080.0
+const CAM_BACK := 459.0
+const ZOOM_MIN := 0.58
+const ZOOM_MAX := 1.65
+const ZOOM_STEP := 1.08
+var _zoom := 1.0
+var _zoom_target := 1.0
 
 func _ready() -> void:
 	add_to_group("view3d")
@@ -78,7 +86,7 @@ func _camera() -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_2X if VisualSettings.quality == 1 else Viewport.MSAA_4X
 
 func _seabed() -> void:
-	var span := VisualSettings.ocean_size()
+	var span := _sea_span()
 	var subdiv := VisualSettings.bed_subdiv()
 	var plane := PlaneMesh.new()
 	plane.orientation = PlaneMesh.FACE_Y
@@ -101,20 +109,22 @@ func _ocean() -> void:
 	add_child(water)
 	var q := clampi(VisualSettings.quality, 0, 2)
 	water.map_size = 128 if q == 0 else (512 if q == 2 else 256)
-	water.mesh_quality = 0 if q == 0 else (2 if q == 2 else 1)
+	# The high clipmap's fine square runs to about local 96. Scale it so
+	# that square covers the farthest zoom. Coarser rings stay off-screen.
+	water.mesh_quality = 1
 	water.updates_per_second = 20.0 if q == 0 else (40.0 if q == 2 else 30.0)
 	water.displacement_updates_per_second = 8 if q == 0 else 12
-	if q == 0:
-		water.scale = Vector3(4, 1, 4)
-	elif q == 1:
-		water.scale = Vector3(4, 1, 4)
-	else:
-		water.scale = Vector3(1.5, 1, 1.5)
+	var scale := 860.0 / 90.0
+	water.scale = Vector3(scale, 1.0, scale)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.water_color = Color(0.015, 0.07, 0.09)
 	water.foam_color = Color(0.93, 0.95, 0.92)
 	water.parameters = _cascades(q)
 	ocean = water
 	Waves.bind_water(water)
+
+func _sea_span() -> float:
+	return 2200.0
 
 func _cascades(q: int) -> Array[WaveCascadeParameters]:
 	# Tile length, displacement, swell, detail. Tiles stay larger than the
@@ -157,6 +167,34 @@ func _foam_mesh() -> void:
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(foam)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not _at_sea():
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_step_zoom(-1.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_step_zoom(1.0)
+	elif event is InputEventKey and event.pressed:
+		var step := 0.45 if event.echo else 1.0
+		if _zoom_key(event, false):
+			_step_zoom(step)
+		elif _zoom_key(event, true):
+			_step_zoom(-step)
+
+func _at_sea() -> bool:
+	var game := get_tree().get_first_node_in_group("game")
+	return game != null and int(game.state) == 1
+
+func _zoom_key(event: InputEventKey, zoom_in: bool) -> bool:
+	var key_a: int = KEY_EQUAL if zoom_in else KEY_MINUS
+	var key_b: int = KEY_KP_ADD if zoom_in else KEY_KP_SUBTRACT
+	return event.keycode == key_a or event.physical_keycode == key_a or event.key_label == key_a or event.keycode == key_b or event.physical_keycode == key_b or event.key_label == key_b
+
+func _step_zoom(steps: float) -> void:
+	_zoom_target = clampf(_zoom_target * pow(ZOOM_STEP, steps), ZOOM_MIN, ZOOM_MAX)
+	get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
 	var game := get_tree().get_first_node_in_group("game")
 	var wind := Vector2.RIGHT
@@ -171,6 +209,7 @@ func _process(delta: float) -> void:
 	if seabed_mat:
 		Waves.apply_bed(seabed_mat)
 	_feed_wind(wind)
+	_zoom = lerpf(_zoom, _zoom_target, 1.0 - exp(-delta * 7.0))
 	if sun:
 		sun.shadow_enabled = VisualSettings.shadows_on()
 	_follow()
@@ -208,9 +247,10 @@ func _follow() -> void:
 	if cam2d:
 		shake = cam2d.offset
 	var target := Vector3(focus.x + shake.x, 0.0, focus.y + shake.y)
-	var pull := clampf(camera_scale, 0.35, 1.6)
-	camera.global_position = target + Vector3(0.0, 720.0 * pull, 306.0 * pull)
+	var pull := clampf(_zoom * camera_scale, ZOOM_MIN, ZOOM_MAX)
+	camera.global_position = target + Vector3(0.0, CAM_HEIGHT * pull, CAM_BACK * pull)
 	camera.look_at(target, Vector3(0, 0, -1))
+	_match_flat_camera(target)
 	# The mesh origin follows the boat. Shaders sample local.xz plus a wrapped
 	# world phase, so the pattern stays nailed to the world and does not slide
 	# with the camera.
@@ -219,6 +259,21 @@ func _follow() -> void:
 		ocean.global_position = origin
 	if seabed:
 		seabed.global_position = origin
+
+func _match_flat_camera(target: Vector3) -> void:
+	# 2D sprites (pickups) share this viewport. Match their scale to the sea
+	# at the boat so a zoom does not leave them floating at the old size.
+	var cam2d := get_viewport().get_camera_2d()
+	if cam2d == null:
+		return
+	var dist := camera.global_position.distance_to(target)
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 1.0:
+		return
+	var aspect := view.x / view.y
+	var half := tan(deg_to_rad(camera.fov) * 0.5) * aspect
+	var world_w := 2.0 * dist * half
+	cam2d.zoom = Vector2.ONE * (view.x / world_w)
 
 func _ships_tick() -> void:
 	var seen := {}
