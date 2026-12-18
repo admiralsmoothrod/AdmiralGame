@@ -6,7 +6,9 @@ uniform float coverage = 0.5;
 uniform float detail = 1.0;
 
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	vec2 q = fract(p * vec2(0.1031, 0.1030));
+	q += dot(q, q.yx + 19.19);
+	return fract(q.x * q.y);
 }
 
 float noise(vec2 p) {
@@ -29,9 +31,17 @@ float fbm(vec2 p) {
 	return value;
 }
 
+float cloud_noise(vec2 p) {
+	float n = fbm(p);
+	n += fbm(p + vec2(0.37, 0.13));
+	n += fbm(p + vec2(-0.21, 0.33));
+	n += fbm(p + vec2(0.11, -0.29));
+	return n * 0.25;
+}
+
 void fragment() {
 	vec2 uv = UV * vec2(5.5, 3.4) + drift;
-	float n = fbm(uv);
+	float n = cloud_noise(uv);
 	float cloud = smoothstep(0.46, 0.9, n);
 	float center = length(UV - vec2(0.5));
 	float clear = smoothstep(0.08, 0.36, center);
